@@ -1,4 +1,4 @@
-import { parseReceiptOutput, parseTaskRequest } from "./tasks.js";
+import { TASKS } from "./tasks.js";
 
 const MAX_BODY_BYTES = 3_000_000;
 const DEFAULT_ORIGINS = ["http://localhost:5173", "https://finsage-ai.vercel.app"];
@@ -195,7 +195,7 @@ async function requireUser(request, verifyToken) {
   }
 }
 
-export function createApiHandler({ pool, verifyToken, realtime, runTask, env = process.env }) {
+export function createApiHandler({ pool, verifyToken, realtime, env = process.env }) {
   const origins = allowedOrigins(env);
 
   return async function handle(request) {
@@ -223,7 +223,7 @@ export function createApiHandler({ pool, verifyToken, realtime, runTask, env = p
       "/api/v1/finances/transactions",
       "/api/v1/finances/live",
       "/api/v1/preferences",
-      "/api/v1/generate",
+      "/api/v1/ai/quota",
     ]);
     if (!supportedRoutes.has(route)) {
       return json({ error: "Not found.", code: "not_found" }, 404, headers);
@@ -235,7 +235,7 @@ export function createApiHandler({ pool, verifyToken, realtime, runTask, env = p
       "/api/v1/finances/transactions": ["PATCH"],
       "/api/v1/finances/live": ["POST"],
       "/api/v1/preferences": ["GET", "PUT"],
-      "/api/v1/generate": ["POST"],
+      "/api/v1/ai/quota": ["POST"],
     }[route];
     if (!allowedMethods.includes(request.method)) {
       return json(
@@ -324,34 +324,11 @@ export function createApiHandler({ pool, verifyToken, realtime, runTask, env = p
       }
 
       const body = await readJson(request);
-      const parsed = parseTaskRequest(body);
-      if (parsed.error) throw new HttpError(400, "invalid_input", parsed.error);
-      if (!env.NVIDIA_API_KEY || !env.NVIDIA_MODEL_ID) {
-        throw new HttpError(503, "ai_unconfigured", "NVIDIA_API_KEY and NVIDIA_MODEL_ID must be configured before AI generation can run.");
-      }
-
+      const task = typeof body?.task === "string" && Object.hasOwn(TASKS, body.task) ? TASKS[body.task] : null;
+      if (!task) throw new HttpError(400, "invalid_input", "Unknown or missing task.");
       await consumeBurst(pool, userId, positiveInt(env.AI_BURST_PER_MINUTE, 6));
-      const remaining = await consumeDailyQuota(pool, userId, parsed.def.cost, positiveInt(env.AI_DAILY_QUOTA, 60));
-
-      let output;
-      try {
-        output = await runTask(parsed.name, parsed.def, parsed.input, env);
-      } catch (error) {
-        if (error instanceof HttpError) throw error;
-        console.error("NVIDIA generation failed", { task: parsed.name, message: error?.message });
-        throw new HttpError(502, "ai_unavailable", "The AI service couldn't complete that request. Try again shortly.");
-      }
-
-      if (parsed.name === "receipt") {
-        const receipt = parseReceiptOutput(output);
-        if (!receipt) throw new HttpError(502, "receipt_parse_failed", "The image couldn't be read as a receipt. Try a clearer image.");
-        return json({ receipt }, 200, { ...headers, "X-AI-Quota-Remaining": String(remaining) });
-      }
-
-      if (typeof output !== "string" || !output.trim()) {
-        throw new HttpError(502, "ai_unavailable", "The AI service returned an empty response. Try again.");
-      }
-      return json({ text: output }, 200, { ...headers, "X-AI-Quota-Remaining": String(remaining) });
+      const remaining = await consumeDailyQuota(pool, userId, task.cost, positiveInt(env.AI_DAILY_QUOTA, 60));
+      return json({ remaining }, 200, { ...headers, "X-AI-Quota-Remaining": String(remaining) });
     } catch (error) {
       if (error instanceof HttpError) {
         return json(

@@ -14,8 +14,6 @@ export default defineConfig({
       source: "./functions/index.js",
       env: {
         NEON_REALTIME_SECRET: { value: process.env.NEON_REALTIME_SECRET, required: true },
-        NVIDIA_API_KEY: { value: process.env.NVIDIA_API_KEY, required: false },
-        NVIDIA_MODEL_ID: { value: process.env.NVIDIA_MODEL_ID, required: false },
         ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS || "http://localhost:5173,https://finsage-ai.vercel.app",
         AI_DAILY_QUOTA: process.env.AI_DAILY_QUOTA || "60",
         AI_BURST_PER_MINUTE: process.env.AI_BURST_PER_MINUTE || "6",

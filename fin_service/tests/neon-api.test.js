@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApiHandler } from "../functions/app.js";
+import { TASKS } from "../functions/tasks.js";
 
 const origins = ["https://finsage-ai.vercel.app", "http://localhost:5173"];
 
-function createTestApi({ pool = { query: vi.fn() }, env = {}, runTask = vi.fn(), realtime } = {}) {
+function createTestApi({ pool = { query: vi.fn() }, env = {}, realtime } = {}) {
   const handler = createApiHandler({
     pool,
     env: { ALLOWED_ORIGINS: origins.join(","), ...env },
-    runTask,
     realtime: realtime || {
       rawSql: (sql, params) => ({ sql, params }),
       seal: async ({ query }) => ({ sealed: true, query }),
@@ -18,7 +18,7 @@ function createTestApi({ pool = { query: vi.fn() }, env = {}, runTask = vi.fn(),
       throw new Error("invalid token");
     },
   });
-  return { handler, pool, runTask };
+  return { handler, pool };
 }
 
 async function call(handler, path, { method = "GET", token = "user-token", body, origin = origins[0] } = {}) {
@@ -113,17 +113,37 @@ describe("Neon Function API", () => {
     expect(pool.query).not.toHaveBeenCalled();
   });
 
-  it("returns an explicit configuration error instead of pretending AI generation succeeded", async () => {
-    const { handler, pool, runTask } = createTestApi({ env: { NVIDIA_API_KEY: "", NVIDIA_MODEL_ID: "" } });
-    const result = await call(handler, "/api/v1/generate", {
+  it("rejects unknown AI tasks before touching quota records", async () => {
+    const { handler, pool } = createTestApi();
+    const result = await call(handler, "/api/v1/ai/quota", {
       method: "POST",
-      body: { task: "advice", input: { income: 1000, fixedExpenses: 200, variableExpenses: 100 } },
+      body: { task: "unknown" },
     });
 
-    expect(result.response.status).toBe(503);
-    expect(result.data.code).toBe("ai_unconfigured");
+    expect(result.response.status).toBe(400);
+    expect(result.data.code).toBe("invalid_input");
     expect(pool.query).not.toHaveBeenCalled();
-    expect(runTask).not.toHaveBeenCalled();
+  });
+
+  it("charges the known task cost to the verified user's daily quota", async () => {
+    const pool = {
+      query: vi.fn(async (sql, params) => {
+        if (sql.includes("INSERT INTO ai_burst_limits")) return { rows: [{ request_count: 1 }], rowCount: 1 };
+        if (sql.includes("INSERT INTO ai_usage")) return { rows: [{ units: params[2] }], rowCount: 1 };
+        return { rows: [], rowCount: 0 };
+      }),
+    };
+    const { handler } = createTestApi({ pool });
+    const result = await call(handler, "/api/v1/ai/quota", {
+      method: "POST",
+      body: { task: "advice" },
+    });
+
+    expect(result.response.status).toBe(200);
+    expect(result.data.remaining).toBe(60 - TASKS.advice.cost);
+    expect(pool.query.mock.calls[0][1]).toEqual(["user-1", 6]);
+    expect(pool.query.mock.calls[1][1][0]).toBe("user-1");
+    expect(pool.query.mock.calls[1][1][2]).toBe(TASKS.advice.cost);
   });
 
   it("enforces the shared database burst limit and provides Retry-After", async () => {
@@ -133,18 +153,14 @@ describe("Neon Function API", () => {
         return { rows: [{ retry_after: 12 }], rowCount: 1 };
       }),
     };
-    const { handler, runTask } = createTestApi({
-      pool,
-      env: { NVIDIA_API_KEY: "configured", NVIDIA_MODEL_ID: "test-model" },
-    });
-    const result = await call(handler, "/api/v1/generate", {
+    const { handler } = createTestApi({ pool });
+    const result = await call(handler, "/api/v1/ai/quota", {
       method: "POST",
-      body: { task: "advice", input: { income: 1000, fixedExpenses: 200, variableExpenses: 100 } },
+      body: { task: "advice" },
     });
 
     expect(result.response.status).toBe(429);
     expect(result.response.headers.get("retry-after")).toBe("12");
     expect(result.data.code).toBe("rate_limited");
-    expect(runTask).not.toHaveBeenCalled();
   });
 });

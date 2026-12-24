@@ -75,7 +75,7 @@ Desktop users should see a whole page without scrolling the page itself.
 
 ## AI calls
 
-All AI goes through `src/services/AIService.js`, which calls the Neon Function at `POST /api/v1/generate` with a task name and data. The server owns the prompts, model and limits. Functions throw `AiRequestError` with a message safe to show; pass it to `AiPanel error`.
+All AI goes through `src/services/AIService.js`, which calls the Vercel Function at `POST /api/ai/generate` with a task name and data. The function owns the prompts and model; it asks Neon to validate the user and consume the existing quota before generation. Set the NVIDIA key and model as Vercel server-side environment variables. Use `npm run dev:vercel` to test API functions locally; Vite alone only serves the frontend. Functions throw `AiRequestError` with a message safe to show; pass it to `AiPanel error`.
 
 ## Formatting money
 
