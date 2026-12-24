@@ -7,7 +7,7 @@ import AuthLayout, { AuthLink } from "@/components/auth/AuthLayout";
 import { authErrorMessage } from "@/components/auth/authErrors";
 
 export default function ForgotPassword() {
-  const { resetPassword } = useAuth();
+  const { requestPasswordReset } = useAuth();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -19,11 +19,11 @@ export default function ForgotPassword() {
     setLoading(true);
     const address = email.trim();
     try {
-      await resetPassword(address);
+      await requestPasswordReset(address);
       setSentTo(address);
     } catch (err) {
       // Don't reveal whether an account exists for this address.
-      if (err?.code === "auth/user-not-found") setSentTo(address);
+      if (["auth/user-not-found", "user_not_found", "email_not_found"].includes(err?.code)) setSentTo(address);
       else setError(authErrorMessage(err, "Couldn't send the email. Please try again."));
     } finally {
       setLoading(false);

@@ -1,212 +1,221 @@
 import { useState, useEffect, useCallback } from "react";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { db } from "../firebase/config";
-import { useAuth } from "../context/AuthContext";
-import { DEMO_PERSONAS, DEFAULT_PERSONA_ID } from "../constants/personas.constants";
-import { clearAiCache } from "../utils/aiCache";
+import { apiRequest } from "@/config/api.config";
+import { useFinanceRealtime } from "@/context/FinanceRealtimeContext";
+import { useAuth } from "@/context/AuthContext";
+import { DEMO_PERSONAS, DEFAULT_PERSONA_ID } from "@/constants/personas.constants";
+import { clearAiCache } from "@/utils/aiCache";
 
 const SANDBOX_STORAGE_KEY = "finsage_guest_sandbox_v1";
 const SANDBOX_PERSONA_KEY = "finsage_active_persona_id";
 
-/**
- * Custom Hook for Centralized Financial Data & Guest Persona Sandbox
- */
+function readGuestSandbox(activeId) {
+  const saved = localStorage.getItem(SANDBOX_STORAGE_KEY);
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed?.finances && typeof parsed.finances === "object" && !Array.isArray(parsed.finances)) {
+        return {
+          finances: parsed.finances,
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        };
+      }
+    } catch {
+      localStorage.removeItem(SANDBOX_STORAGE_KEY);
+    }
+  }
+
+  const persona = DEMO_PERSONAS[activeId] || DEMO_PERSONAS[DEFAULT_PERSONA_ID];
+  return { finances: persona.finances, transactions: persona.transactions };
+}
+
+/** Custom hook for Neon-backed financial data and the local guest persona sandbox. */
 export function useFinances() {
   const { currentUser, isGuestMode: authIsGuest } = useAuth();
-  const isGuestMode = Boolean(authIsGuest || !currentUser || currentUser.uid === "guest");
-  const isFirestoreUser = Boolean(currentUser && currentUser.uid !== "guest");
+  const realtime = useFinanceRealtime();
+  const userId = currentUser?.uid;
+  const isGuestMode = Boolean(authIsGuest || !currentUser || userId === "guest");
+  const isAccountUser = Boolean(currentUser && !isGuestMode && userId !== "guest");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [finances, setFinances] = useState(null);
   const [transactions, setTransactions] = useState([]);
-  const [activePersonaId, setActivePersonaId] = useState(() => {
-    return localStorage.getItem(SANDBOX_PERSONA_KEY) || DEFAULT_PERSONA_ID;
-  });
+  const [accountOverride, setAccountOverride] = useState(null);
+  const [activePersonaId, setActivePersonaId] = useState(() => localStorage.getItem(SANDBOX_PERSONA_KEY) || DEFAULT_PERSONA_ID);
 
-  // Load active finances from Firestore or Local Sandbox
   const loadFinances = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setFinances(null);
+    setTransactions([]);
+    setAccountOverride(null);
 
     try {
-      if (isFirestoreUser) {
-        // Authenticated user -> Firestore
-        const docRef = doc(db, "userFinances", currentUser.uid);
-        const docSnap = await getDoc(docRef);
-
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          setFinances(data.finances || null);
-          setTransactions(data.transactions || []);
-        } else {
-          // New authenticated user: check if sandbox has prior guest data to migrate
-          const savedSandbox = localStorage.getItem(SANDBOX_STORAGE_KEY);
-          if (savedSandbox) {
-            try {
-              const parsed = JSON.parse(savedSandbox);
-              setFinances(parsed.finances || null);
-              setTransactions(parsed.transactions || []);
-              // Auto-save to Firestore
-              await setDoc(docRef, {
-                finances: parsed.finances,
-                transactions: parsed.transactions || [],
-                updatedAt: new Date().toISOString(),
-              });
-            } catch {
-              setFinances(null);
-              setTransactions([]);
-            }
-          } else {
-            setFinances(null);
-            setTransactions([]);
-          }
+      if (isAccountUser) {
+        if (!userId) throw new Error("The signed-in account is unavailable.");
+        const profile = await apiRequest("/api/v1/finances");
+        if (profile.exists) {
+          setFinances(profile.finances);
+          setTransactions(profile.transactions);
+          return;
         }
-      } else {
-        // Guest user -> Local Sandbox
-        const savedSandbox = localStorage.getItem(SANDBOX_STORAGE_KEY);
-        const activeId = localStorage.getItem(SANDBOX_PERSONA_KEY) || DEFAULT_PERSONA_ID;
-        setActivePersonaId(activeId);
 
-        if (savedSandbox) {
+        const sandbox = localStorage.getItem(SANDBOX_STORAGE_KEY);
+        if (sandbox) {
           try {
-            const parsed = JSON.parse(savedSandbox);
-            if (parsed && parsed.finances && typeof parsed.finances === "object") {
-              setFinances(parsed.finances);
-              setTransactions(Array.isArray(parsed.transactions) ? parsed.transactions : []);
-            } else {
-              const defaultPersona = DEMO_PERSONAS[activeId] || DEMO_PERSONAS[DEFAULT_PERSONA_ID];
-              setFinances(defaultPersona.finances);
-              setTransactions(defaultPersona.transactions);
+            const parsed = JSON.parse(sandbox);
+            if (parsed?.finances && typeof parsed.finances === "object" && !Array.isArray(parsed.finances)) {
+              const imported = await apiRequest("/api/v1/finances/import", {
+                method: "POST",
+                body: {
+                  finances: parsed.finances,
+                  transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+                },
+              });
+              setFinances(imported.finances);
+              setTransactions(imported.transactions);
             }
-          } catch {
-            const defaultPersona = DEMO_PERSONAS[activeId] || DEMO_PERSONAS[DEFAULT_PERSONA_ID];
-            setFinances(defaultPersona.finances);
-            setTransactions(defaultPersona.transactions);
+          } catch (importError) {
+            if (importError instanceof SyntaxError) {
+              setError("Your saved guest data couldn't be read, so it wasn't imported.");
+              return;
+            }
+            throw importError;
           }
-        } else {
-          const defaultPersona = DEMO_PERSONAS[activeId] || DEMO_PERSONAS[DEFAULT_PERSONA_ID];
-          setFinances(defaultPersona.finances);
-          setTransactions(defaultPersona.transactions);
-          localStorage.setItem(
-            SANDBOX_STORAGE_KEY,
-            JSON.stringify({
-              finances: defaultPersona.finances,
-              transactions: defaultPersona.transactions,
-            })
-          );
         }
+        return;
       }
-    } catch (err) {
-      console.error("Error loading finances:", err);
-      setError(err.message || "Failed to load financial records.");
+
+      const activeId = localStorage.getItem(SANDBOX_PERSONA_KEY) || DEFAULT_PERSONA_ID;
+      setActivePersonaId(activeId);
+      const sandbox = readGuestSandbox(activeId);
+      setFinances(sandbox.finances);
+      setTransactions(sandbox.transactions);
+      if (!localStorage.getItem(SANDBOX_STORAGE_KEY)) {
+        localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(sandbox));
+      }
+    } catch (loadError) {
+      console.error("Error loading finances:", loadError);
+      setError(loadError.message || "Failed to load financial records.");
     } finally {
       setLoading(false);
     }
-  }, [currentUser, isFirestoreUser]);
+  }, [isAccountUser, userId]);
 
   useEffect(() => {
-    // Loading from Firestore or localStorage is the external sync this effect exists for.
+    // Load the current account's data when the authenticated identity changes.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadFinances();
   }, [loadFinances]);
 
-  // Save / Update Finances
+  const liveSnapshot = isAccountUser && realtime.userId === userId && realtime.snapshotReceived;
+  const liveProfile = liveSnapshot
+    ? {
+        finances: realtime.row?.finances ?? null,
+        transactions: realtime.row?.transactions ?? [],
+        updatedAt: realtime.row?.updated_at ?? null,
+      }
+    : null;
+  const localProfileIsNewer =
+    accountOverride?.userId === userId &&
+    (!liveProfile || Date.parse(accountOverride.profile.updatedAt || 0) > Date.parse(liveProfile.updatedAt || 0));
+  const activeProfile =
+    isAccountUser && accountOverride?.userId === userId && localProfileIsNewer
+      ? accountOverride.profile
+      : liveProfile || { finances, transactions };
+  const visibleError =
+    error ||
+    (isAccountUser && realtime.userId === userId && realtime.error
+      ? "Live updates are unavailable. Reload the page to reconnect."
+      : null);
   const saveFinances = async (newFinances, updatedTransactions = null) => {
     setSaving(true);
     setError(null);
-
-    const txs = updatedTransactions !== null ? updatedTransactions : transactions;
+    const txs = updatedTransactions !== null ? updatedTransactions : activeProfile.transactions;
 
     try {
-      if (isFirestoreUser) {
-        const docRef = doc(db, "userFinances", currentUser.uid);
-        await setDoc(
-          docRef,
-          {
-            finances: newFinances,
-            transactions: txs,
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
-        );
-        clearAiCache(currentUser.uid);
+      if (isAccountUser) {
+        const saved = await apiRequest("/api/v1/finances", {
+          method: "PUT",
+          body: { finances: newFinances, transactions: txs },
+        });
+        setFinances(saved.finances);
+        setTransactions(saved.transactions);
+        setAccountOverride({ userId, profile: saved });
+        clearAiCache(userId);
       } else {
         localStorage.setItem(
           SANDBOX_STORAGE_KEY,
-          JSON.stringify({
-            finances: newFinances,
-            transactions: txs,
-            updatedAt: new Date().toISOString(),
-          })
+          JSON.stringify({ finances: newFinances, transactions: txs, updatedAt: new Date().toISOString() }),
         );
+        setFinances(newFinances);
+        if (updatedTransactions !== null) setTransactions(updatedTransactions);
         clearAiCache("guest");
       }
-
-      setFinances(newFinances);
-      if (updatedTransactions !== null) {
-        setTransactions(updatedTransactions);
-      }
       return true;
-    } catch (err) {
-      console.error("Error saving finances:", err);
-      setError(err.message || "Failed to save financial records.");
+    } catch (saveError) {
+      console.error("Error saving finances:", saveError);
+      setError(saveError.message || "Failed to save financial records.");
       return false;
     } finally {
       setSaving(false);
     }
   };
 
-  // Add single transaction
   const addTransaction = async (newTx) => {
     const enrichedTx = {
-      id: `tx_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+      id: `tx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       date: new Date().toISOString().split("T")[0],
       ...newTx,
     };
+    const nextTransactions = [enrichedTx, ...transactions];
 
-    const nextTxs = [enrichedTx, ...transactions];
-    setTransactions(nextTxs);
-
-    if (isFirestoreUser) {
-      const docRef = doc(db, "userFinances", currentUser.uid);
-      await setDoc(docRef, { transactions: nextTxs }, { merge: true });
-    } else {
-      localStorage.setItem(
-        SANDBOX_STORAGE_KEY,
-        JSON.stringify({
-          finances,
-          transactions: nextTxs,
-          updatedAt: new Date().toISOString(),
-        })
-      );
+    try {
+      if (isAccountUser) {
+        const saved = await apiRequest("/api/v1/finances/transactions", {
+          method: "PATCH",
+          body: { transactions: [enrichedTx, ...activeProfile.transactions] },
+        });
+        setFinances(saved.finances);
+        setTransactions(saved.transactions);
+        setAccountOverride({ userId, profile: saved });
+        clearAiCache(userId);
+      } else {
+        localStorage.setItem(
+          SANDBOX_STORAGE_KEY,
+          JSON.stringify({
+            finances,
+            transactions: nextTransactions,
+            updatedAt: new Date().toISOString(),
+          }),
+        );
+        setTransactions(nextTransactions);
+      }
+      return enrichedTx;
+    } catch (saveError) {
+      setError(saveError.message || "Failed to add the transaction.");
+      throw saveError;
     }
-    return enrichedTx;
   };
 
-  // Switch guest persona
   const switchPersona = (personaId) => {
     const targetPersona = DEMO_PERSONAS[personaId];
     if (!targetPersona) return;
 
+    const sandbox = {
+      finances: targetPersona.finances,
+      transactions: targetPersona.transactions,
+      personaId,
+    };
     localStorage.setItem(SANDBOX_PERSONA_KEY, personaId);
-    localStorage.setItem(
-      SANDBOX_STORAGE_KEY,
-      JSON.stringify({
-        finances: targetPersona.finances,
-        transactions: targetPersona.transactions,
-        personaId,
-      })
-    );
-
+    localStorage.setItem(SANDBOX_STORAGE_KEY, JSON.stringify(sandbox));
     setActivePersonaId(personaId);
     setFinances(targetPersona.finances);
     setTransactions(targetPersona.transactions);
     clearAiCache("guest");
   };
 
-  // Reset sandbox to current persona defaults
   const resetSandbox = () => {
     const targetPersona = DEMO_PERSONAS[activePersonaId] || DEMO_PERSONAS[DEFAULT_PERSONA_ID];
     localStorage.setItem(
@@ -215,7 +224,7 @@ export function useFinances() {
         finances: targetPersona.finances,
         transactions: targetPersona.transactions,
         personaId: targetPersona.id,
-      })
+      }),
     );
     setFinances(targetPersona.finances);
     setTransactions(targetPersona.transactions);
@@ -223,11 +232,11 @@ export function useFinances() {
   };
 
   return {
-    finances,
-    transactions,
+    finances: activeProfile.finances,
+    transactions: activeProfile.transactions,
     loading,
     saving,
-    error,
+    error: visibleError,
     isGuestMode,
     activePersonaId,
     activePersona: DEMO_PERSONAS[activePersonaId] || DEMO_PERSONAS[DEFAULT_PERSONA_ID],

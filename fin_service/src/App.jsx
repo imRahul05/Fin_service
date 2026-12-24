@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, useLocation } from "react-router";
 import { AuthProvider } from "./context/AuthContext";
+import { FinanceRealtimeProvider } from "./context/FinanceRealtimeContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { CopilotProvider } from "./context/CopilotContext";
 import { ToastProvider } from "./components/ui/toast";
@@ -15,6 +16,7 @@ const Home = lazy(() => import("./pages/Home"));
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const Scenarios = lazy(() => import("./pages/Scenarios"));
@@ -33,7 +35,7 @@ const APP_PAGES = [
   ["/advisor", AIAdvisor],
 ];
 
-const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
+const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
 
 function AppContent() {
   const { pathname } = useLocation();
@@ -52,6 +54,7 @@ function AppContent() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/contact" element={<ContactUsPage />} />
           {APP_PAGES.map(([path, Page]) => (
             <Route
@@ -79,11 +82,13 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <ToastProvider>
-          <CopilotProvider>
-            <AppContent />
-          </CopilotProvider>
-        </ToastProvider>
+        <FinanceRealtimeProvider>
+          <ToastProvider>
+            <CopilotProvider>
+              <AppContent />
+            </CopilotProvider>
+          </ToastProvider>
+        </FinanceRealtimeProvider>
       </AuthProvider>
     </ThemeProvider>
   );

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import { LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -29,7 +28,6 @@ export default function Profile() {
   const { currentUser, isGuestMode, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   const isAccount = Boolean(currentUser && !isGuestMode && currentUser.uid !== "guest");
 
@@ -37,9 +35,9 @@ export default function Profile() {
     setLeaving(true);
     try {
       await logout();
-      navigate("/", { replace: true });
-    } catch {
-      toast({ title: "Couldn't sign you out", description: "Please try again.", tone: "error" });
+      window.location.assign("/");
+    } catch (error) {
+      toast({ title: "Couldn't sign you out", description: error.message || "Please try again.", tone: "error" });
       setLeaving(false);
     }
   };

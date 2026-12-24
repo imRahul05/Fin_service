@@ -48,8 +48,8 @@ FinSage AI is a comprehensive personal finance management application powered by
 ## Technologies Used
 
 - **Frontend**: React 19, Vite 8, Tailwind CSS 4, Radix UI primitives, Geist fonts
-- **Backend**: Firebase (Authentication, Firestore, Storage)
-- **AI Integration**: Google Gemini AI (via Generative AI API)
+- **Backend**: Neon Managed Auth, Postgres, Functions, and Realtime
+- **AI Integration**: NVIDIA NIM through the Vercel AI SDK
 - **Charting**: Chart.js, react-chartjs-2
 - **Routing**: React Router 8
 - **Styling**: Tailwind CSS with design tokens (see fin_service/DESIGN.md)
@@ -69,8 +69,8 @@ fin_service/
 │   │   ├── finances/   # Financial input components
 │   │   ├── scenarios/  # Scenario planning components
 │   │   └── ui/         # Core UI components
+│   ├── config/         # Neon service configuration
 │   ├── context/        # React context providers
-│   ├── firebase/       # Firebase configuration
 │   ├── hooks/          # Custom React hooks
 │   ├── lib/            # Utility libraries
 │   ├── pages/          # Main application pages
@@ -92,19 +92,41 @@ fin_service/
 ### Prerequisites
 
 - Node.js 24 or later
-- A Firebase project with **Email/Password** and **Anonymous** sign-in enabled (guests use anonymous sessions)
-- A Gemini API key, set on the server only
+- A Neon project with Auth, Postgres, Realtime, Functions, and the private `uploads` bucket enabled
+- Neon CLI and Node.js 24
+- An NVIDIA NIM API key and model ID to enable AI generation
 
 ### Run locally
 
 ```bash
 cd fin_service
 npm install
-cp .env.example .env.local   # fill in the Firebase values
+neon env pull
 npm run dev
 ```
 
-`npm run dev` also serves `/api/generate`, so the AI features work without `vercel dev`. To work without a Gemini key, set `AI_MOCK=true` in `.env.local` to get canned answers. To work without a Firebase project, run the Auth emulator and set `VITE_FIREBASE_AUTH_EMULATOR` and `FIREBASE_AUTH_EMULATOR_HOST` (see `.env.example`).
+Set the public Vite variables from the checked-out Neon branch in `.env` or `.env.local`:
+
+```dotenv
+VITE_NEON_AUTH_URL=${NEON_AUTH_BASE_URL}
+VITE_NEON_API_URL=https://${NEON_BRANCH_ID}-finapi${NEON_FUNCTION_HOST_SUFFIX}
+VITE_NEON_REALTIME_URL=${NEON_REALTIME_URL}
+VITE_GOOGLE_OAUTH_ENABLED=true
+```
+
+Google sign-in uses Neon Auth directly and is enabled when the branch has a Google provider configured. Set `VITE_GOOGLE_OAUTH_ENABLED=false` to hide the button. Neon’s shared Google credentials are for development only; configure your own Google OAuth app in Neon Auth before using Google sign-in with production users.
+
+The Neon Function runs separately from Vite. Deploy it and apply the database schema with:
+
+```bash
+neon deploy --env .env       # use .env.local if that is where Neon pulled its values
+npm run db:migrate           # uses DATABASE_URL_UNPOOLED
+npm run neon:smoke           # checks Function, Postgres, CORS, and temporary S3 upload/download/delete
+```
+
+AI generation returns a clear `ai_unconfigured` response until `NVIDIA_API_KEY` and `NVIDIA_MODEL_ID` are set in the env file passed to `neon deploy`. The model ID is intentionally not hardcoded. Receipt images are sent transiently to the Function and are not retained in Object Storage.
+
+The demo personas remain browser-local. When a guest creates an account, their local sandbox can be copied into that new Neon account. Existing Firebase accounts, Firestore data, and passwords are not imported or modified; users need to create a new Neon account.
 
 ```bash
 npm run lint
@@ -114,14 +136,17 @@ npm run build
 
 ## Deployment (Vercel)
 
-1. Set the Firebase `VITE_*` variables (these are public by design).
-2. Set `GEMINI_API_KEY` **without** a `VITE_` prefix. Anything prefixed `VITE_` is bundled into the browser.
-3. Set `FIREBASE_SERVICE_ACCOUNT` (the service account JSON on one line) so the daily AI quota is shared across server instances. Without it the quota is kept per instance only.
-4. Deploy the Firestore rules: `firebase deploy --only firestore:rules` (from `fin_service/firestore.rules`).
+1. Set `VITE_NEON_AUTH_URL`, `VITE_NEON_API_URL`, and `VITE_NEON_REALTIME_URL` for the production Neon branch.
+2. Google sign-in is shown when a Google provider is configured in Neon Auth. The Neon shared provider is development-only; configure your own Google OAuth credentials before production use.
+3. Configure `https://finsage-ai.vercel.app` as a trusted Neon Auth domain, a Realtime allowed origin, and a Function `ALLOWED_ORIGINS` entry. Local development uses `http://localhost:5173`.
+4. Configure `NVIDIA_API_KEY` and the model ID you provide in the Neon Function environment, then run `neon deploy --env <env-file>`.
+5. For password-reset email delivery to production users, configure custom SMTP in Neon Auth.
 
-## How the AI endpoint is protected
+Only public Neon service URLs belong in Vercel’s `VITE_*` variables. NVIDIA credentials belong in the Neon Function environment, never in the browser or Vercel client bundle. Add each Vercel preview origin to Auth, Realtime, and Function CORS before using preview deployments.
 
-`POST /api/generate` only runs named tasks (`advice`, `scenario`, `spending`, `backward`, `question`, `tax`, `receipt`). The prompt, model and token budget live on the server. Every call needs a valid Firebase ID token, passes an origin check, a per-minute limit per user and per IP, input validation and a body size cap, and counts towards a daily quota (60 a day for accounts, 10 for guests, by default). Upstream errors are logged on the server and never sent to the browser.
+## How the Neon API is protected
+
+The `finapi` Function verifies Neon Auth JWTs against the branch JWKS before accessing private user data. Finance, preference, and sealed Realtime queries are scoped to the verified subject; no client-supplied user ID is trusted. The API validates input, enforces an origin allowlist and request-body cap, and keeps AI burst/daily quotas in Postgres so limits work across Function instances. AI requests run only named tasks (`advice`, `scenario`, `spending`, `backward`, `question`, `tax`, `receipt`); prompts, model selection, and output limits remain server-side.
 
 The UI design rules are in [fin_service/DESIGN.md](fin_service/DESIGN.md).
 
@@ -133,8 +158,9 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 - [React](https://reactjs.org/)
 - [Vite](https://vitejs.dev/)
-- [Firebase](https://firebase.google.com/)
-- [Google Generative AI](https://ai.google.dev/)
+- [Neon](https://neon.com/)
+- [Vercel AI SDK](https://ai-sdk.dev/)
+- [NVIDIA NIM](https://build.nvidia.com/)
 - [Tailwind CSS](https://tailwindcss.com/)
 - [Radix UI](https://www.radix-ui.com/)
 - [Chart.js](https://www.chartjs.org/)

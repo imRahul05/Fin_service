@@ -1,21 +1,21 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/feedback";
 import AuthLayout, { AuthLink } from "@/components/auth/AuthLayout";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import PasswordInput from "@/components/auth/PasswordInput";
 import { authErrorMessage } from "@/components/auth/authErrors";
 
 export default function Login() {
-  const { login, enterGuestMode } = useAuth();
-  const navigate = useNavigate();
+  const { login, loginWithGoogle, enterGuestMode } = useAuth();
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(null); // "login" | "guest" | null
+  const [busy, setBusy] = useState(null); // "login" | "google" | "guest" | null
 
   const from = typeof location.state?.from === "string" ? location.state.from : location.state?.from?.pathname;
   const destination = from && from.startsWith("/") && !from.startsWith("//") ? from : "/dashboard";
@@ -26,9 +26,20 @@ export default function Login() {
     setBusy("login");
     try {
       await login(email.trim(), password);
-      navigate(destination, { replace: true });
+      window.location.assign(destination);
     } catch (err) {
       setError(authErrorMessage(err, "Couldn't sign you in. Please try again."));
+      setBusy(null);
+    }
+  }
+
+  async function handleGoogle() {
+    setError("");
+    setBusy("google");
+    try {
+      await loginWithGoogle(`${window.location.origin}${destination}`);
+    } catch (err) {
+      setError(authErrorMessage(err, "Couldn't sign you in with Google. Please try again."));
       setBusy(null);
     }
   }
@@ -38,7 +49,7 @@ export default function Login() {
     setBusy("guest");
     try {
       await enterGuestMode();
-      navigate("/dashboard", { replace: true });
+      window.location.assign("/dashboard");
     } catch {
       setError("Couldn't start guest mode. Please try again.");
       setBusy(null);
@@ -102,10 +113,17 @@ export default function Login() {
         <span className="h-px flex-1 bg-line" />
       </div>
 
+      <GoogleAuthButton onClick={handleGoogle} loading={busy === "google"} disabled={Boolean(busy)} />
+      <div className="my-6 flex items-center gap-3 text-xs text-ink-3" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" />
+        or
+        <span className="h-px flex-1 bg-line" />
+      </div>
+
       <Button type="button" variant="secondary" size="lg" className="w-full" onClick={handleGuest} loading={busy === "guest"} disabled={Boolean(busy)}>
-        Continue as guest
+        Explore demo without signing up
       </Button>
-      <p className="mt-2.5 text-center text-xs text-ink-3">Opens the app with sample data. Changes stay in this browser.</p>
+      <p className="mt-2.5 text-center text-xs text-ink-3">Try the app with sample profiles. Your changes stay in this browser.</p>
     </AuthLayout>
   );
 }
