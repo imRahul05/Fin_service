@@ -1,20 +1,54 @@
-import { apiRequest, ApiRequestError } from "./api.config";
+import { ApiRequestError } from "./api.config";
+import { getAuthClient } from "./neonAuth";
 
 /** Error with a safe message to display for failed AI requests. */
 export class AiRequestError extends ApiRequestError {}
 
 /**
- * Runs a named AI task on the authenticated Neon Function. Prompts, model
+ * Runs a named AI task on the authenticated Vercel Function. Prompts, model
  * selection, and generation limits stay on the server.
  */
 export async function runAiTask(task, input) {
+  let tokenResult;
   try {
-    return await apiRequest("/api/v1/generate", {
-      method: "POST",
-      body: { task, input },
-    });
-  } catch (error) {
-    if (error instanceof ApiRequestError) throw new AiRequestError(error.message, error);
-    throw new AiRequestError("The AI request failed. Please try again.", { code: "unknown" });
+    tokenResult = await getAuthClient().token();
+  } catch {
+    throw new AiRequestError("Sign in to use this feature.", { status: 401, code: "auth_required" });
   }
+  const token = tokenResult?.data?.token;
+  if (tokenResult?.error || !token) {
+    throw new AiRequestError("Sign in to use this feature.", { status: 401, code: "auth_required" });
+  }
+
+  let response;
+  try {
+    response = await fetch("/api/ai/generate", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ task, input }),
+    });
+  } catch {
+    throw new AiRequestError("Couldn't reach the server. Check your connection and try again.", { code: "network" });
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new AiRequestError("The server returned an invalid response.", {
+      status: response.status,
+      code: "invalid_response",
+    });
+  }
+
+  if (!response.ok) {
+    throw new AiRequestError(data?.error || "The AI request failed. Please try again.", {
+      status: response.status,
+      code: data?.code || "unknown",
+    });
+  }
+  return data;
 }

@@ -3,7 +3,6 @@ import { createRealtime, rawSql } from "@neon/realtime/server";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { Pool } from "pg";
 import { createApiHandler } from "./app.js";
-import { generateTask } from "./ai.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const authBaseUrl = process.env.NEON_AUTH_BASE_URL;
@@ -32,7 +31,6 @@ const handler = createApiHandler({
     const { payload } = await jwtVerify(token, jwks, { issuer: authIssuer });
     return payload;
   },
-  runTask: generateTask,
 });
 
 export default handler;
