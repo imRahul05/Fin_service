@@ -1,5 +1,5 @@
 /**
- * Official Indian Income Tax Slabs & Parameters for FY 2024-25 & FY 2025-26
+ * Indian income tax slabs and parameters for FY 2025-26 (Budget 2025).
  */
 
 export const TAX_CONSTANTS = {
@@ -7,14 +7,15 @@ export const TAX_CONSTANTS = {
   NEW_REGIME: {
     name: "New Tax Regime (Default)",
     standardDeduction: 75000, // Budget 2024 revised standard deduction
-    rebateLimit: 700000, // Section 87A full rebate if taxable income <= 7L
+    rebateLimit: 1200000, // Section 87A: no tax if taxable income <= 12L (rebate up to ₹60,000)
     slabs: [
-      { min: 0, max: 300000, rate: 0 },
-      { min: 300000, max: 700000, rate: 0.05 },
-      { min: 700000, max: 1000000, rate: 0.10 },
-      { min: 1000000, max: 1200000, rate: 0.15 },
-      { min: 1200000, max: 1500000, rate: 0.20 },
-      { min: 1500000, max: Infinity, rate: 0.30 },
+      { min: 0, max: 400000, rate: 0 },
+      { min: 400000, max: 800000, rate: 0.05 },
+      { min: 800000, max: 1200000, rate: 0.10 },
+      { min: 1200000, max: 1600000, rate: 0.15 },
+      { min: 1600000, max: 2000000, rate: 0.20 },
+      { min: 2000000, max: 2400000, rate: 0.25 },
+      { min: 2400000, max: Infinity, rate: 0.30 },
     ],
   },
 

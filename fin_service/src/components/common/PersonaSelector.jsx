@@ -1,100 +1,67 @@
-import { PERSONA_LIST } from "../../constants/personas.constants";
-import { Sparkles, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { PERSONA_LIST } from "@/constants/personas.constants";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export default function PersonaSelector({
-  activePersonaId,
-  onSelectPersona,
-  onReset,
-  className = "",
-  compact = false,
-}) {
+/**
+ * Compact switcher for the sample profiles guests can explore.
+ * Props: activePersonaId, onSelectPersona(id), onReset().
+ */
+export default function PersonaSelector({ activePersonaId, onSelectPersona, onReset, className }) {
+  const active = PERSONA_LIST.find((p) => p.id === activePersonaId) || PERSONA_LIST[0];
+  const city = active.location?.split(",")[0];
   return (
-    <div
-      className={`rounded-3xl border border-border/80 bg-card p-5 shadow-card ${className}`}
+    <section
+      aria-label="Sample profiles"
+      className={cn("rounded-lg border border-line bg-surface px-4 py-3.5 shadow-xs sm:px-5", className)}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-2xl bg-foreground text-background shadow-2xs">
-            <Sparkles className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-foreground">
-                Interactive Persona Sandbox
-              </h3>
-              <span className="text-[10px] font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-muted text-foreground border border-border/70">
-                Zero-Friction Demo
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Switch Indian financial life stages instantly with pre-calculated portfolios & transactions.
-            </p>
-          </div>
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-ink">You're exploring a sample profile</p>
+          <p className="mt-0.5 text-[13px] leading-5 text-ink-3">
+            {active.name}, {active.role}
+            {city ? `, ${city}` : ""}. Switch profiles to see how the numbers change.
+          </p>
         </div>
-
-        {onReset && (
-          <button
-            onClick={onReset}
-            type="button"
-            className="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-card rounded-full border border-border/80 shadow-2xs hover:bg-muted transition cursor-pointer"
-            title="Reset sandbox numbers to default"
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="radiogroup"
+            aria-label="Choose a sample profile"
+            className="grid w-full grid-cols-2 gap-1 rounded-md bg-surface-2 p-1 sm:flex sm:w-auto"
           >
-            <RotateCcw className="w-3 h-3" />
-            Reset Data
-          </button>
-        )}
-      </div>
-
-      {/* Persona Pill Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        {PERSONA_LIST.map((persona) => {
-          const isSelected = activePersonaId === persona.id;
-          return (
-            <button
-              key={persona.id}
-              onClick={() => onSelectPersona(persona.id)}
-              type="button"
-              className={`group text-left p-3 rounded-2xl border transition-all cursor-pointer ${
-                isSelected
-                  ? "bg-foreground text-background border-foreground shadow-2xs"
-                  : "bg-muted/30 border-border/60 hover:bg-muted/70 hover:border-border text-foreground"
-              }`}
+            {PERSONA_LIST.map((p) => {
+              const selected = p.id === active.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => onSelectPersona(p.id)}
+                  className={cn(
+                    "h-9 rounded-[6px] px-3 text-[13px] font-medium whitespace-nowrap transition-colors",
+                    selected ? "bg-surface text-ink shadow-xs" : "text-ink-3 hover:text-ink",
+                  )}
+                >
+                  {p.name}
+                </button>
+              );
+            })}
+          </div>
+          {onReset && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onReset}
+              className="h-9"
+              title="Undo your edits to this sample profile"
             >
-              <div className="flex items-center gap-2.5">
-                <span className="text-xl group-hover:scale-110 transition-transform">
-                  {persona.avatar}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <p className={`text-xs font-bold truncate ${isSelected ? "text-background" : "text-foreground"}`}>
-                      {persona.name}
-                    </p>
-                    {isSelected && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                    )}
-                  </div>
-                  <p className={`text-[11px] truncate ${isSelected ? "text-background/80" : "text-muted-foreground"}`}>
-                    {persona.role}
-                  </p>
-                </div>
-              </div>
-
-              {!compact && (
-                <div className={`mt-2.5 pt-2 border-t ${isSelected ? "border-background/20" : "border-border/60"}`}>
-                  <span className={`inline-block text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                    isSelected ? "bg-background/20 text-background" : "bg-muted text-muted-foreground"
-                  }`}>
-                    {persona.badge}
-                  </span>
-                  <p className={`text-[10px] line-clamp-1 mt-1 ${isSelected ? "text-background/80" : "text-muted-foreground"}`}>
-                    {persona.tagline}
-                  </p>
-                </div>
-              )}
-            </button>
-          );
-        })}
+              <RotateCcw aria-hidden="true" />
+              Reset numbers
+            </Button>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

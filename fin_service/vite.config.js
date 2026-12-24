@@ -1,52 +1,70 @@
-// vite.config.js
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-import path from "path"
-import { fileURLToPath } from 'url'
+import { defineConfig, loadEnv } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss(),
-  ],
+/**
+ * Serves the Vercel functions in api/ during `npm run dev`, so the AI features
+ * work locally without `vercel dev`. Server-only variables from .env files are
+ * given to the functions and never to the browser bundle.
+ */
+function localApi(mode) {
+  return {
+    name: "local-api",
+    apply: "serve",
+    configureServer(server) {
+      const env = loadEnv(mode, __dirname, "");
+      for (const [key, value] of Object.entries(env)) {
+        if (!key.startsWith("VITE_") && process.env[key] === undefined) process.env[key] = value;
+      }
+      process.env.FIREBASE_PROJECT_ID ??= env.VITE_FIREBASE_PROJECT_ID;
+
+      server.middlewares.use(async (req, res, next) => {
+        const url = new URL(req.url, "http://localhost");
+        const match = /^\/api\/([a-z0-9-]+)$/.exec(url.pathname);
+        if (!match) return next();
+        try {
+          const mod = await server.ssrLoadModule(path.join(__dirname, "api", `${match[1]}.js`));
+          await mod.default(req, res);
+        } catch (error) {
+          if (error?.code === "ERR_LOAD_URL" || /Failed to load/.test(String(error))) return next();
+          console.error(error);
+          res.statusCode = 500;
+          res.end(JSON.stringify({ error: "Local API error" }));
+        }
+      });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), localApi(mode)],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
-      "@ui": path.resolve(__dirname, "./src/components/ui"),
-      "@hooks": path.resolve(__dirname, "./src/hooks"),
-      "@lib": path.resolve(__dirname, "./src/lib"),
     },
   },
   build: {
-    rollupOptions: {
+    target: "es2022",
+    chunkSizeWarningLimit: 650,
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            // Group Firebase packages together
-            if (id.includes('firebase')) {
-              return 'vendor-firebase';
-            }
-            // Group Chart.js & react-chartjs-2 together
-            if (id.includes('chart.js') || id.includes('react-chartjs-2')) {
-              return 'vendor-charts';
-            }
-            // Group @google/genai
-            if (id.includes('@google/genai')) {
-              return 'vendor-gemini';
-            }
-            // Group icons
-            if (id.includes('react-icons') || id.includes('lucide-react')) {
-              return 'vendor-icons';
-            }
-            // Group other node_modules into a general vendor chunk
-            return 'vendor-core';
-          }
-        }
-      }
-    }
-  }
-})
+        advancedChunks: {
+          groups: [
+            { name: "vendor-firebase", test: /node_modules[\\/](@firebase|firebase)/ },
+            { name: "vendor-charts", test: /node_modules[\\/](chart\.js|react-chartjs-2)/ },
+            { name: "vendor-markdown", test: /node_modules[\\/](react-markdown|remark|micromark|mdast|unified|hast)/ },
+            { name: "vendor-react", test: /node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
+  test: {
+    environment: "node",
+    include: ["tests/**/*.test.js"],
+  },
+}));

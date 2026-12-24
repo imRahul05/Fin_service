@@ -1,127 +1,90 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
-import { ThemeProvider } from './context/ThemeContext';
-import Navbar from './components/common/Navbar';
-import ProtectedRoute from './components/common/ProtectedRoute';
-import Loading from './components/common/Loading';
-import AppLayout from './components/layout/AppLayout';
-import AICopilotDrawer from './components/aiadvisor/AICopilotDrawer';
-import './App.css';
+import { lazy, Suspense } from "react";
+import { Routes, Route, useLocation } from "react-router";
+import { AuthProvider } from "./context/AuthContext";
+import { ThemeProvider } from "./context/ThemeContext";
+import { CopilotProvider } from "./context/CopilotContext";
+import { ToastProvider } from "./components/ui/toast";
+import Navbar from "./components/common/Navbar";
+import ProtectedRoute from "./components/common/ProtectedRoute";
+import Loading from "./components/common/Loading";
+import AppLayout from "./components/layout/AppLayout";
+import { APP_ROUTES } from "./components/layout/nav";
+import AICopilotDrawer from "./components/aiadvisor/AICopilotDrawer";
 
-// Lazy-loaded page components for bundle size optimization
-const Home = lazy(() => import('./pages/Home'));
-const Login = lazy(() => import('./pages/Login'));
-const Register = lazy(() => import('./pages/Register'));
-const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const Analytics = lazy(() => import('./pages/Analytics'));
-const Scenarios = lazy(() => import('./pages/Scenarios'));
-const FinanceInput = lazy(() => import('./pages/FinanceInput'));
-const Profile = lazy(() => import('./pages/Profile'));
-const AIAdvisor = lazy(() => import('./pages/AIAdvisor'));
-const ContactUsPage = lazy(() => import('./pages/ContactUsPage'));
-const NotFound = lazy(() => import('./pages/NotFound'));
+const Home = lazy(() => import("./pages/Home"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Analytics = lazy(() => import("./pages/Analytics"));
+const Scenarios = lazy(() => import("./pages/Scenarios"));
+const FinanceInput = lazy(() => import("./pages/FinanceInput"));
+const Profile = lazy(() => import("./pages/Profile"));
+const AIAdvisor = lazy(() => import("./pages/AIAdvisor"));
+const ContactUsPage = lazy(() => import("./pages/ContactUsPage"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+const APP_PAGES = [
+  ["/dashboard", Dashboard],
+  ["/analytics", Analytics],
+  ["/scenarios", Scenarios],
+  ["/finance-input", FinanceInput],
+  ["/profile", Profile],
+  ["/advisor", AIAdvisor],
+];
+
+const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
 
 function AppContent() {
-  const location = useLocation();
-  const isAppRoute = ['/dashboard', '/analytics', '/scenarios', '/finance-input', '/profile', '/advisor'].some(
-    (route) => location.pathname === route || location.pathname.startsWith(`${route}/`)
-  );
+  const { pathname } = useLocation();
+  const isAppRoute = APP_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  const showSiteNav = !isAppRoute && !AUTH_PAGES.includes(pathname);
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-200 flex flex-col">
-      {!isAppRoute && <Navbar />}
-      <main className="flex-1">
-        <Suspense fallback={<Loading />}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/contact" element={<ContactUsPage />} />
-            <Route 
-              path="/dashboard" 
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <Dashboard />
-                  </AppLayout>
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/analytics" 
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <Analytics />
-                  </AppLayout>
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/scenarios" 
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <Scenarios />
-                  </AppLayout>
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/finance-input" 
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <FinanceInput />
-                  </AppLayout>
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/profile" 
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <Profile />
-                  </AppLayout>
-                </ProtectedRoute>
-              } 
-            />
-            <Route 
-              path="/advisor" 
-              element={
-                <ProtectedRoute>
-                  <AppLayout>
-                    <AIAdvisor />
-                  </AppLayout>
-                </ProtectedRoute>
-              } 
-            />
+    <div className="min-h-dvh bg-canvas text-ink">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:shadow-lg">
+        Skip to content
+      </a>
+      {showSiteNav && <Navbar />}
+      <Suspense fallback={<Loading />}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/contact" element={<ContactUsPage />} />
+          {APP_PAGES.map(([path, Page]) => (
             <Route
-              path="*" 
-              element={<NotFound />} 
+              key={path}
+              path={path}
+              element={
+                <ProtectedRoute>
+                  <AppLayout>
+                    <Page />
+                  </AppLayout>
+                </ProtectedRoute>
+              }
             />
-          </Routes>
-        </Suspense>
-      </main>
-      <AICopilotDrawer />
+          ))}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+      {isAppRoute && <AICopilotDrawer />}
     </div>
   );
 }
 
-function App() {
+/** Providers only. The router is chosen in main.jsx. */
+export default function App() {
   return (
-    <Router>
-      <ThemeProvider>
-        <AuthProvider>
-          <AppContent />
-        </AuthProvider>
-      </ThemeProvider>
-    </Router>
+    <ThemeProvider>
+      <AuthProvider>
+        <ToastProvider>
+          <CopilotProvider>
+            <AppContent />
+          </CopilotProvider>
+        </ToastProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
-
-export default App;

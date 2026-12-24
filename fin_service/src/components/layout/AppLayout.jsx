@@ -1,25 +1,19 @@
-import { useState } from "react";
 import AppSidebar from "./AppSidebar";
 import AppHeader from "./AppHeader";
+import MobileTabBar from "./MobileTabBar";
 
+/** Signed-in shell: dark sidebar on desktop, top bar and tab bar on phones. */
 export default function AppLayout({ children }) {
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row transition-colors duration-200 selection:bg-foreground selection:text-background">
-      {/* Left Sidebar */}
-      <AppSidebar
-        mobileOpen={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-      />
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <AppHeader onOpenMobileMenu={() => setMobileSidebarOpen(true)} />
-        <main className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="min-h-dvh bg-canvas md:pl-60">
+      <AppSidebar />
+      <div className="flex min-h-dvh min-w-0 flex-col">
+        <AppHeader />
+        <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-4 pb-28 pt-5 sm:px-6 md:pb-12 lg:px-8 lg:pt-7">
           {children}
         </main>
       </div>
+      <MobileTabBar />
     </div>
   );
 }

@@ -1,303 +1,201 @@
-import { useState, useEffect } from "react";
-import { useFinances } from "../hooks/useFinances";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
+import { ScanLine } from "lucide-react";
+import { useFinances } from "@/hooks/useFinances";
+import { aggregateFinancials, formatCurrency } from "@/utils/financialUtils";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/feedback";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/toast";
+import { SECTIONS, RECEIPT_CATEGORY_TARGET, normaliseFinances } from "@/components/finances/sections";
+import SectionCard from "@/components/finances/SectionCard";
+import FinancialSummary, { SummaryStrip } from "@/components/finances/FinancialSummary";
+import ReceiptScannerModal from "@/components/finances/ReceiptScannerModal";
 
-// Import components
-import IncomeForm from "../components/finances/IncomeForm";
-import FixedExpensesForm from "../components/finances/FixedExpensesForm";
-import VariableExpensesForm from "../components/finances/VariableExpensesForm";
-import InvestmentsForm from "../components/finances/InvestmentsForm";
-import LoansForm from "../components/finances/LoansForm";
-import FinancialSummary from "../components/finances/FinancialSummary";
-import FormTabs from "../components/finances/FormTabs";
-import ReceiptScannerModal from "../components/finances/ReceiptScannerModal";
-import { SuccessAlert, ErrorAlert } from "../components/finances/Notifications";
-import { calculateNewRegimeTax } from "../utils/taxCalculator";
-import { Sparkles, Camera, ArrowRight } from "lucide-react";
+const SECTION_IDS = SECTIONS.map((s) => s.id);
+const sameValues = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-function FinanceInput() {
-  const { finances, loading, saving, saveFinances, addTransaction } = useFinances();
-  const navigate = useNavigate();
+function sumSection(values) {
+  return Object.values(values || {}).reduce((sum, v) => sum + (Number.isFinite(Number(v)) ? Number(v) : 0), 0);
+}
 
-  const [activeTab, setActiveTab] = useState("income");
-  const [formSubmitted, setFormSubmitted] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState("");
-  const [isScannerOpen, setIsScannerOpen] = useState(false);
-  
-  // Form data state
-  const [income, setIncome] = useState({
-    salary: 0,
-    business: 0,
-    rental: 0,
-    investments: 0,
-    other: 0
-  });
-  
-  const [fixedExpenses, setFixedExpenses] = useState({
-    rent: 0,
-    mortgage: 0,
-    utilities: 0,
-    insurance: 0,
-    subscriptions: 0,
-    education: 0,
-    other: 0
-  });
-  
-  const [variableExpenses, setVariableExpenses] = useState({
-    groceries: 0,
-    dining: 0,
-    entertainment: 0,
-    shopping: 0,
-    transportation: 0,
-    healthcare: 0,
-    travel: 0,
-    other: 0
-  });
-  
-  const [investments, setInvestments] = useState({
-    equity: 0,
-    mutual_funds: 0,
-    fd: 0,
-    ppf: 0,
-    epf: 0,
-    nps: 0,
-    gold: 0,
-    real_estate: 0,
-    crypto: 0,
-    other: 0
-  });
-  
-  const [loans, setLoans] = useState({
-    home: 0,
-    car: 0,
-    education: 0,
-    personal: 0,
-    credit_card: 0,
-    other: 0
-  });
-
-  // Populate from active finances (Firestore or Guest Sandbox)
-  useEffect(() => {
-    if (finances) {
-      if (finances.income) setIncome(finances.income);
-      if (finances.fixedExpenses) setFixedExpenses(finances.fixedExpenses);
-      if (finances.variableExpenses) setVariableExpenses(finances.variableExpenses);
-      if (finances.investments) setInvestments(finances.investments);
-      if (finances.loans) setLoans(finances.loans);
-    }
-  }, [finances]);
-  
-  const handleIncomeChange = (e) => {
-    const { name, value } = e.target;
-    setIncome(prev => ({
-      ...prev,
-      [name]: parseFloat(value) || 0
-    }));
-  };
-  
-  const handleFixedExpensesChange = (e) => {
-    const { name, value } = e.target;
-    setFixedExpenses(prev => ({
-      ...prev,
-      [name]: parseFloat(value) || 0
-    }));
-  };
-  
-  const handleVariableExpensesChange = (e) => {
-    const { name, value } = e.target;
-    setVariableExpenses(prev => ({
-      ...prev,
-      [name]: parseFloat(value) || 0
-    }));
-  };
-  
-  const handleInvestmentsChange = (e) => {
-    const { name, value } = e.target;
-    setInvestments(prev => ({
-      ...prev,
-      [name]: parseFloat(value) || 0
-    }));
-  };
-  
-  const handleLoansChange = (e) => {
-    const { name, value } = e.target;
-    setLoans(prev => ({
-      ...prev,
-      [name]: parseFloat(value) || 0
-    }));
-  };
-
-  const handleReceiptScanned = async (tx) => {
-    await addTransaction(tx);
-    // Optionally update matching variable expense category
-    const cat = (tx.category || "").toLowerCase();
-    if (cat.includes("grocer")) {
-      setVariableExpenses(prev => ({ ...prev, groceries: prev.groceries + tx.amount }));
-    } else if (cat.includes("din") || cat.includes("food")) {
-      setVariableExpenses(prev => ({ ...prev, dining: prev.dining + tx.amount }));
-    } else if (cat.includes("transport") || cat.includes("fuel") || cat.includes("travel")) {
-      setVariableExpenses(prev => ({ ...prev, transportation: prev.transportation + tx.amount }));
-    }
-    setSuccess(true);
-    setFormSubmitted(true);
-    setTimeout(() => setSuccess(false), 4000);
-  };
-  
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setFormSubmitted(true);
-    setError("");
-    setSuccess(false);
-    
-    try {
-      const financialData = {
-        income,
-        fixedExpenses,
-        variableExpenses,
-        investments,
-        loans,
-        goals: finances?.goals || "",
-      };
-      
-      const ok = await saveFinances(financialData);
-      if (ok) {
-        setSuccess(true);
-        setTimeout(() => {
-          navigate("/dashboard");
-        }, 1200);
-      } else {
-        setError("Failed to save financial information.");
-      }
-    } catch (err) {
-      console.error("Error saving finances:", err);
-      setError("Failed to save financial information: " + (err.message || "Unknown error"));
-    }
-  };
-  
-  const totalIncome = Object.values(income).reduce((sum, val) => sum + val, 0);
-  const totalFixedExpenses = Object.values(fixedExpenses).reduce((sum, val) => sum + val, 0);
-  const totalVariableExpenses = Object.values(variableExpenses).reduce((sum, val) => sum + val, 0);
-  const totalInvestments = Object.values(investments).reduce((sum, val) => sum + val, 0);
-  const totalLoans = Object.values(loans).reduce((sum, val) => sum + val, 0);
-  const totalExpenses = totalFixedExpenses + totalVariableExpenses;
-  const monthlySavings = totalIncome - totalExpenses;
-  
-  const annualSalary = (income.salary || 0) * 12;
-  const taxResult = calculateNewRegimeTax(annualSalary);
-  const monthlyTax = taxResult.totalTax / 12;
-  const afterTaxIncome = totalIncome - monthlyTax;
-  const afterTaxSavings = afterTaxIncome - totalExpenses;
-  
-  const savingsRate = totalIncome > 0 ? (monthlySavings / totalIncome) * 100 : 0;
-  const afterTaxSavingsRate = afterTaxIncome > 0 ? (afterTaxSavings / afterTaxIncome) * 100 : 0;
-  
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center h-screen">
-        <div className="animate-spin rounded-full h-10 w-10 border-2 border-border border-t-foreground"></div>
-      </div>
-    );
-  }
-
+function LoadingState() {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      
-      {/* Receipt Scanner Modal */}
-      <ReceiptScannerModal
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        onAddTransaction={handleReceiptScanned}
-      />
-
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-        <div>
-          <h2 className="text-2xl font-bold leading-7 text-foreground sm:text-3xl sm:truncate">
-            Financial Information
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Enter your financial details to get personalized strategic insights
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsScannerOpen(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-foreground text-background hover:opacity-90 text-xs font-semibold shadow-xs transition cursor-pointer"
-        >
-          <Camera className="w-4 h-4" />
-          <span>Scan Document / UPI</span>
-        </button>
+    <div className="space-y-6" aria-busy="true" aria-label="Loading your finances">
+      <div className="space-y-2">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-
-      {formSubmitted && success && <SuccessAlert message="Financial information saved successfully! Redirecting to dashboard..." />}
-      {error && <ErrorAlert message={error} />}
-
-      <FinancialSummary 
-        totalIncome={totalIncome}
-        totalExpenses={totalExpenses}
-        totalFixedExpenses={totalFixedExpenses}
-        totalVariableExpenses={totalVariableExpenses}
-        monthlySavings={monthlySavings}
-        monthlyTax={monthlyTax}
-        afterTaxSavings={afterTaxSavings}
-        savingsRate={savingsRate}
-        afterTaxSavingsRate={afterTaxSavingsRate}
-      />
-
-      <div className="bg-card border border-border/80 shadow-card rounded-3xl mb-8 overflow-hidden transition-colors">
-        <FormTabs activeTab={activeTab} setActiveTab={setActiveTab} />
-
-        <form onSubmit={handleSubmit}>
-          <div className={activeTab === "income" ? "block" : "hidden"}>
-            <IncomeForm 
-              income={income} 
-              handleIncomeChange={handleIncomeChange} 
-              totalIncome={totalIncome}
-              setActiveTab={setActiveTab}
-            />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Card className="space-y-5 p-5">
+          <Skeleton className="h-5 w-40" />
+          <div className="grid gap-5 sm:grid-cols-2">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-16" />
+            ))}
           </div>
-
-          <div className={activeTab === "fixed-expenses" ? "block" : "hidden"}>
-            <FixedExpensesForm 
-              fixedExpenses={fixedExpenses} 
-              handleFixedExpensesChange={handleFixedExpensesChange} 
-              totalFixedExpenses={totalFixedExpenses}
-              setActiveTab={setActiveTab}
-            />
-          </div>
-
-          <div className={activeTab === "variable-expenses" ? "block" : "hidden"}>
-            <VariableExpensesForm 
-              variableExpenses={variableExpenses} 
-              handleVariableExpensesChange={handleVariableExpensesChange} 
-              totalVariableExpenses={totalVariableExpenses}
-              setActiveTab={setActiveTab}
-            />
-          </div>
-
-          <div className={activeTab === "investments" ? "block" : "hidden"}>
-            <InvestmentsForm 
-              investments={investments} 
-              handleInvestmentsChange={handleInvestmentsChange} 
-              totalInvestments={totalInvestments}
-              setActiveTab={setActiveTab}
-            />
-          </div>
-
-          <div className={activeTab === "loans" ? "block" : "hidden"}>
-            <LoansForm 
-              loans={loans} 
-              handleLoansChange={handleLoansChange} 
-              totalLoans={totalLoans}
-              setActiveTab={setActiveTab}
-              saving={saving}
-            />
-          </div>
-        </form>
+        </Card>
+        <Skeleton className="hidden h-96 rounded-lg lg:block" />
       </div>
     </div>
   );
 }
 
-export default FinanceInput;
+export default function FinanceInput() {
+  const { finances, loading, saving, saveFinances, addTransaction } = useFinances();
+  const { toast } = useToast();
+  const [params, setParams] = useSearchParams();
+
+  // Edits live in `draft`; null means "showing what is saved".
+  const saved = useMemo(() => normaliseFinances(finances), [finances]);
+  const [draft, setDraft] = useState(null);
+  const values = draft ?? saved;
+  const dirty = draft !== null && !sameValues(draft, saved);
+  const totals = useMemo(() => aggregateFinancials(values), [values]);
+
+  const tabParam = params.get("tab");
+  const activeTab = SECTION_IDS.includes(tabParam) ? tabParam : SECTION_IDS[0];
+  const scannerOpen = params.get("scan") === "1";
+
+  const updateParams = useCallback(
+    (changes) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(changes)) {
+            if (v === null) next.delete(k);
+            else next.set(k, v);
+          }
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+
+  // Warn before leaving the page with unsaved edits.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const setField = (sectionKey, name, value) =>
+    setDraft((prev) => {
+      const base = prev ?? saved;
+      return { ...base, [sectionKey]: { ...base[sectionKey], [name]: value } };
+    });
+
+  const handleSave = async (event) => {
+    event?.preventDefault();
+    if (!dirty || saving) return;
+    try {
+      const ok = await saveFinances({ ...(finances || {}), ...values, goals: finances?.goals || "" });
+      if (!ok) throw new Error("save failed");
+      setDraft(null);
+      toast({ title: "Changes saved", description: "Your overview and insights now use these numbers." });
+    } catch {
+      toast({ tone: "error", title: "Couldn't save your changes", description: "Check your connection and try again." });
+    }
+  };
+
+  const handleReceipt = async (tx, { addToMonthly }) => {
+    try {
+      await addTransaction(tx);
+    } catch {
+      toast({ tone: "error", title: "Couldn't add the transaction", description: "Check your connection and try again." });
+      return false;
+    }
+    const target = addToMonthly ? RECEIPT_CATEGORY_TARGET[tx.category] : null;
+    if (target) {
+      setField(target.key, target.name, (values[target.key]?.[target.name] || 0) + tx.amount);
+      updateParams({ tab: SECTIONS.find((s) => s.key === target.key)?.id ?? null });
+    }
+    toast({
+      title: `Added ${tx.merchant}, ${formatCurrency(tx.amount)}`,
+      description: target
+        ? `${target.label} is up by ${formatCurrency(tx.amount)}. Save changes to keep it.`
+        : "You'll find it with your other transactions.",
+    });
+    return true;
+  };
+
+  if (loading) return <LoadingState />;
+
+  return (
+    <div className={dirty ? "space-y-6 pb-16 lg:pb-0" : "space-y-6"}>
+      <PageHeader
+        title="Your finances"
+        description="Monthly income and costs, plus what you own and owe. Your overview and insights use these numbers."
+        actions={
+          <Button variant="secondary" onClick={() => updateParams({ scan: "1" })}>
+            <ScanLine aria-hidden="true" />
+            Scan receipt
+          </Button>
+        }
+      />
+
+      <SummaryStrip totals={totals} className="lg:hidden" />
+
+      <Tabs value={activeTab} onValueChange={(tab) => updateParams({ tab })}>
+        <TabsList aria-label="Sections" className="mb-5 justify-between gap-2 sm:justify-start sm:gap-6">
+          {SECTIONS.map((s) => (
+            <TabsTrigger key={s.id} value={s.id}>
+              {s.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <form onSubmit={handleSave} noValidate className="min-w-0">
+            {SECTIONS.map((section, i) => (
+              <TabsContent key={section.id} value={section.id}>
+                <SectionCard
+                  section={section}
+                  values={values[section.key]}
+                  total={sumSection(values[section.key])}
+                  onFieldChange={setField}
+                  previous={SECTIONS[i - 1]}
+                  next={SECTIONS[i + 1]}
+                  onGo={(tab) => updateParams({ tab })}
+                />
+              </TabsContent>
+            ))}
+            {/* Lets Enter in any field save the form. */}
+            <button type="submit" className="hidden" tabIndex={-1} aria-hidden="true" />
+          </form>
+
+          <FinancialSummary
+            totals={totals}
+            dirty={dirty}
+            saving={saving}
+            onSave={handleSave}
+            onDiscard={() => setDraft(null)}
+            className="hidden lg:sticky lg:top-24 lg:block"
+          />
+        </div>
+      </Tabs>
+
+      {dirty && (
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-surface px-4 py-2.5 shadow-lg md:bottom-0 md:left-60 lg:hidden">
+          <div className="mx-auto flex max-w-[1240px] items-center gap-2">
+            <p className="mr-auto text-[13px] font-medium text-ink">Unsaved changes</p>
+            <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={saving}>
+              Discard
+            </Button>
+            <Button variant="primary" size="sm" onClick={handleSave} loading={saving}>
+              {saving ? "Saving" : "Save changes"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <ReceiptScannerModal isOpen={scannerOpen} onClose={() => updateParams({ scan: null })} onAddTransaction={handleReceipt} />
+    </div>
+  );
+}

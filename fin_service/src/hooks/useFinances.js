@@ -107,6 +107,8 @@ export function useFinances() {
   }, [currentUser, isFirestoreUser]);
 
   useEffect(() => {
+    // Loading from Firestore or localStorage is the external sync this effect exists for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadFinances();
   }, [loadFinances]);
 

@@ -4,11 +4,11 @@
  */
 
 export const FINSCORE_TIERS = {
-  FORTRESS: { label: "Financial Fortress", min: 850, max: 1000, color: "emerald", badge: "🛡️ Master", description: "World-class financial discipline, exceptional runway and diversified assets." },
-  COMPOUNDER: { label: "Wealth Compounder", min: 720, max: 849, color: "blue", badge: "🚀 High Growth", description: "Strong savings velocity with well-structured debt and investment portfolio." },
-  BUILDER: { label: "Stable Builder", min: 580, max: 719, color: "indigo", badge: "📈 Growing", description: "Healthy core foundation with clear opportunities to optimize savings and tax." },
-  EMERGING: { label: "Emerging Foundation", min: 420, max: 579, color: "amber", badge: "⚠️ Caution", description: "Vulnerable to unexpected shocks. Needs stronger emergency reserves and lower debt." },
-  CRITICAL: { label: "Action Required", min: 0, max: 419, color: "rose", badge: "🚨 High Risk", description: "Expenses exceed safe thresholds or high unmanaged debt obligations." },
+  FORTRESS: { label: "Excellent", min: 850, max: 1000, color: "emerald", description: "World-class financial discipline, exceptional runway and diversified assets." },
+  COMPOUNDER: { label: "Very good", min: 720, max: 849, color: "blue", description: "Strong savings velocity with well-structured debt and investment portfolio." },
+  BUILDER: { label: "Good", min: 580, max: 719, color: "indigo", description: "Healthy core foundation with clear opportunities to optimize savings and tax." },
+  EMERGING: { label: "Fair", min: 420, max: 579, color: "amber", description: "Vulnerable to unexpected shocks. Needs stronger emergency reserves and lower debt." },
+  CRITICAL: { label: "Needs attention", min: 0, max: 419, color: "rose", description: "Expenses exceed safe thresholds or high unmanaged debt obligations." },
 };
 
 /**
@@ -59,7 +59,7 @@ export function calculateFinScore(finances = {}) {
   const netSavings = income > 0 ? income - totalExpenses : 0;
   const savingsRate = income > 0 ? Math.max(0, (netSavings / income) * 100) : 0;
 
-  let savingsScore = 0;
+  let savingsScore;
   if (savingsRate >= 45) savingsScore = 300;
   else if (savingsRate >= 35) savingsScore = 260 + ((savingsRate - 35) / 10) * 40;
   else if (savingsRate >= 20) savingsScore = 180 + ((savingsRate - 20) / 15) * 80;
@@ -78,7 +78,7 @@ export function calculateFinScore(finances = {}) {
   const emergencyMonthsRaw = liquidEstimate / monthlyBurn;
   const emergencyMonths = Number.isFinite(emergencyMonthsRaw) ? Number(emergencyMonthsRaw.toFixed(1)) : 0;
 
-  let emergencyScore = 0;
+  let emergencyScore;
   if (emergencyMonths >= 6) emergencyScore = 250;
   else if (emergencyMonths >= 3) emergencyScore = 160 + ((emergencyMonths - 3) / 3) * 90;
   else if (emergencyMonths >= 1) emergencyScore = 80 + ((emergencyMonths - 1) / 2) * 80;
@@ -99,7 +99,7 @@ export function calculateFinScore(finances = {}) {
 
   const dtiRatio = income > 0 ? Number(((estimatedMonthlyDebt / income) * 100).toFixed(1)) : (totalLoans > 0 ? 100 : 0);
 
-  let debtScore = 0;
+  let debtScore;
   if (totalLoans === 0 || dtiRatio === 0) debtScore = 250;
   else if (dtiRatio <= 15) debtScore = 240 - (dtiRatio / 15) * 20;
   else if (dtiRatio <= 30) debtScore = 200 - ((dtiRatio - 15) / 15) * 40;
@@ -115,7 +115,7 @@ export function calculateFinScore(finances = {}) {
   });
   const assetClassesCount = activeAssets.length;
 
-  let diversificationScore = 0;
+  let diversificationScore;
   if (assetClassesCount >= 5) diversificationScore = 200;
   else if (assetClassesCount === 4) diversificationScore = 175;
   else if (assetClassesCount === 3) diversificationScore = 140;
@@ -136,23 +136,23 @@ export function calculateFinScore(finances = {}) {
   // Compute Achievements & Badges
   const badges = [];
   if (emergencyMonths >= 6) {
-    badges.push({ id: "shield_6m", name: "6-Month Shield", icon: "🛡️", desc: "Solid liquid emergency buffer" });
+    badges.push({ id: "shield_6m", name: "6-Month Shield", desc: "Solid liquid emergency buffer" });
   }
   if (dtiRatio <= 15 && totalLoans > 0) {
-    badges.push({ id: "debt_slayer", name: "Debt Slayer", icon: "🗡️", desc: "Outstanding debt well below 15% DTI" });
+    badges.push({ id: "debt_slayer", name: "Debt Slayer", desc: "Outstanding debt well below 15% DTI" });
   } else if (totalLoans === 0 && totalInvestments > 100000) {
-    badges.push({ id: "debt_free", name: "Debt Free Hero", icon: "✨", desc: "100% Zero liabilities" });
+    badges.push({ id: "debt_free", name: "Debt Free Hero", desc: "100% Zero liabilities" });
   }
   if (savingsRate >= 35) {
-    badges.push({ id: "high_velocity", name: "Velocity Saver", icon: "🚀", desc: "Saving over 35% of monthly cash flow" });
+    badges.push({ id: "high_velocity", name: "Velocity Saver", desc: "Saving over 35% of monthly cash flow" });
   }
   if (assetClassesCount >= 4) {
-    badges.push({ id: "diversified", name: "Master Allocator", icon: "🌐", desc: "Assets distributed across 4+ classes" });
+    badges.push({ id: "diversified", name: "Master Allocator", desc: "Assets distributed across 4+ classes" });
   }
   if (totalInvestments >= 10000000) {
-    badges.push({ id: "crorepati", name: "Crorepati Club", icon: "👑", desc: "Portfolio exceeds ₹1 Crore" });
+    badges.push({ id: "crorepati", name: "Crorepati Club", desc: "Portfolio exceeds ₹1 Crore" });
   } else if (totalInvestments >= 2500000) {
-    badges.push({ id: "quarter_crore", name: "25 Lakh Milestone", icon: "💎", desc: "Quarter crore invested assets" });
+    badges.push({ id: "quarter_crore", name: "25 Lakh Milestone", desc: "Quarter crore invested assets" });
   }
 
   // Strengths & Opportunities
@@ -209,10 +209,10 @@ export function calculateFinScore(finances = {}) {
  * @returns {Object} Health score (0-100), label standing, and category sub-scores
  */
 export function calculateHealthScore(finances = {}, metrics = null) {
-  let savingsRate = 0;
-  let debtRatio = 0;
-  let investmentRate = 0;
-  let emergencyMonths = 0;
+  let savingsRate;
+  let debtRatio;
+  let investmentRate;
+  let emergencyMonths;
 
   if (metrics && typeof metrics === "object") {
     savingsRate = Number.isFinite(metrics.savingsRate) ? metrics.savingsRate : 0;

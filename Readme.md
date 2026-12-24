@@ -47,12 +47,12 @@ FinSage AI is a comprehensive personal finance management application powered by
 
 ## Technologies Used
 
-- **Frontend**: React.js, Vite, Tailwind CSS, shadcn/ui components
+- **Frontend**: React 19, Vite 8, Tailwind CSS 4, Radix UI primitives, Geist fonts
 - **Backend**: Firebase (Authentication, Firestore, Storage)
 - **AI Integration**: Google Gemini AI (via Generative AI API)
 - **Charting**: Chart.js, react-chartjs-2
-- **Routing**: React Router
-- **Styling**: Tailwind CSS with custom components
+- **Routing**: React Router 8
+- **Styling**: Tailwind CSS with design tokens (see fin_service/DESIGN.md)
 - **Deployment**: Vercel
 
 ## Project Structure
@@ -91,55 +91,39 @@ fin_service/
 
 ### Prerequisites
 
-- Node.js (v14 or later)
-- npm or yarn
-- Firebase account (for backend functionality)
-- Google AI API key (for AI features)
+- Node.js 24 or later
+- A Firebase project with **Email/Password** and **Anonymous** sign-in enabled (guests use anonymous sessions)
+- A Gemini API key, set on the server only
 
-### Installation
+### Run locally
 
-1. Clone the repository
-   ```bash
-   git clone https://github.com/yourusername/finsage-ai.git
-   cd finsage-ai
-   ```
+```bash
+cd fin_service
+npm install
+cp .env.example .env.local   # fill in the Firebase values
+npm run dev
+```
 
-2. Install dependencies
-   ```bash
-   npm install
-   ```
+`npm run dev` also serves `/api/generate`, so the AI features work without `vercel dev`. To work without a Gemini key, set `AI_MOCK=true` in `.env.local` to get canned answers. To work without a Firebase project, run the Auth emulator and set `VITE_FIREBASE_AUTH_EMULATOR` and `FIREBASE_AUTH_EMULATOR_HOST` (see `.env.example`).
 
-3. Create a `.env` file in the root directory with your Firebase and Google AI credentials
-   ```
-   VITE_FIREBASE_API_KEY=your_firebase_api_key
-   VITE_FIREBASE_AUTH_DOMAIN=your_firebase_auth_domain
-   VITE_FIREBASE_PROJECT_ID=your_firebase_project_id
-   VITE_FIREBASE_STORAGE_BUCKET=your_firebase_storage_bucket
-   VITE_FIREBASE_MESSAGING_SENDER_ID=your_firebase_messaging_sender_id
-   VITE_FIREBASE_APP_ID=your_firebase_app_id
-   VITE_GEMINI_API_KEY=your_gemini_api_key
-   ```
+```bash
+npm run lint
+npm test        # API security tests and tax maths
+npm run build
+```
 
-4. Start the development server
-   ```bash
-   npm run dev
-   ```
+## Deployment (Vercel)
 
-## Deployment
+1. Set the Firebase `VITE_*` variables (these are public by design).
+2. Set `GEMINI_API_KEY` **without** a `VITE_` prefix. Anything prefixed `VITE_` is bundled into the browser.
+3. Set `FIREBASE_SERVICE_ACCOUNT` (the service account JSON on one line) so the daily AI quota is shared across server instances. Without it the quota is kept per instance only.
+4. Deploy the Firestore rules: `firebase deploy --only firestore:rules` (from `fin_service/firestore.rules`).
 
-The application is deployed on Vercel. For deployment:
+## How the AI endpoint is protected
 
-1. Connect your GitHub repository to Vercel
-2. Configure the environment variables in Vercel dashboard
-3. Deploy using the Vercel dashboard or CLI
+`POST /api/generate` only runs named tasks (`advice`, `scenario`, `spending`, `backward`, `question`, `tax`, `receipt`). The prompt, model and token budget live on the server. Every call needs a valid Firebase ID token, passes an origin check, a per-minute limit per user and per IP, input validation and a body size cap, and counts towards a daily quota (60 a day for accounts, 10 for guests, by default). Upstream errors are logged on the server and never sent to the browser.
 
-## Firebase Setup
-
-1. Create a new Firebase project in the [Firebase Console](https://console.firebase.google.com/)
-2. Enable Authentication (Email/Password)
-3. Create a Firestore database
-4. Set up Firestore security rules
-5. Add your Firebase configuration to the `.env` file
+The UI design rules are in [fin_service/DESIGN.md](fin_service/DESIGN.md).
 
 ## License
 
@@ -152,6 +136,6 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - [Firebase](https://firebase.google.com/)
 - [Google Generative AI](https://ai.google.dev/)
 - [Tailwind CSS](https://tailwindcss.com/)
-- [shadcn/ui](https://ui.shadcn.com/)
+- [Radix UI](https://www.radix-ui.com/)
 - [Chart.js](https://www.chartjs.org/)
 - [Vercel](https://vercel.com/)

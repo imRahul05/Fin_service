@@ -58,7 +58,6 @@ export const aggregateFinancials = (finances) => {
       expenseBreakdown: {
         'Fixed Expenses': 0,
         'Variable Expenses': 0,
-        'Loan Payments': 0,
       },
     };
   }
@@ -80,7 +79,10 @@ export const aggregateFinancials = (finances) => {
   const totalExpenses = totalFixedExpenses + totalVariableExpenses;
   const monthlySavings = calculateMonthlySavings(totalIncome, totalExpenses);
   const savingsRate = totalIncome > 0 ? (monthlySavings / totalIncome) * 100 : 0;
-  const debtToIncomeRatio = calculateDebtToIncomeRatio(totalLoans, totalIncome);
+  // Loans hold outstanding balances, not monthly EMIs, so compare them with a
+  // year of income. (Dividing a balance by one month's income gave values
+  // such as 1692%.)
+  const debtToIncomeRatio = calculateDebtToIncomeRatio(totalLoans, totalIncome * 12);
   const netWorth = totalInvestments - totalLoans;
 
   const incomeSources = finances.income || {};
@@ -121,9 +123,23 @@ export const aggregateFinancials = (finances) => {
     expenseBreakdown: {
       'Fixed Expenses': totalFixedExpenses,
       'Variable Expenses': totalVariableExpenses,
-      'Loan Payments': totalLoans,
     },
   };
+};
+
+/**
+ * Short INR amounts for tight spaces: ₹950, ₹84K, ₹5.6L, ₹2.3Cr.
+ */
+export const formatCompactINR = (amount) => {
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return '₹0';
+  const sign = num < 0 ? '-' : '';
+  const abs = Math.abs(num);
+  const trim = (value) => value.toFixed(value >= 100 ? 0 : 1).replace(/\.0$/, '');
+  if (abs >= 1e7) return `${sign}₹${trim(abs / 1e7)}Cr`;
+  if (abs >= 1e5) return `${sign}₹${trim(abs / 1e5)}L`;
+  if (abs >= 1e3) return `${sign}₹${trim(abs / 1e3)}K`;
+  return `${sign}₹${Math.round(abs)}`;
 };
 
 // Format currency in INR
