@@ -1,13 +1,12 @@
 import { GoogleGenAI } from "@google/genai";
 
 const GEMINI_MODELS = {
-  DEFAULT: "gemini-2.5-flash",
+  DEFAULT: "gemini-3.5-flash-lite",
   FALLBACKS: [
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
     "gemini-3.6-flash",
     "gemini-flash-latest",
-    "gemini-3.5-flash-lite",
   ],
 };
 
