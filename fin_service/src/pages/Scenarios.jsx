@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { PageHeader } from "@/components/ui/page-header";
+import { AppPage } from "@/components/ui/app-page";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Notice, Skeleton } from "@/components/ui/feedback";
 import { useFinances } from "@/hooks/useFinances";
@@ -10,16 +10,18 @@ import { computeDataHash } from "@/utils/aiCache";
 
 const TABS = [...SCENARIOS.map((s) => ({ id: s.id, label: s.label })), { id: "tax", label: "Tax regime" }];
 
+const TITLE = "Scenarios";
+const DESCRIPTION = "Try a decision before you make it and see what it does to your money.";
+const PANEL = "flex flex-col outline-none data-[state=inactive]:hidden fit:min-h-0 fit:flex-1";
+
 function LoadingState() {
   return (
-    <div className="space-y-6" aria-busy="true">
-      <Skeleton className="h-14 w-72" />
-      <Skeleton className="h-10 w-full max-w-xl" />
-      <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
-        <Skeleton className="h-[420px] rounded-lg" />
-        <Skeleton className="h-[420px] rounded-lg" />
+    <AppPage title={TITLE} description={DESCRIPTION} toolbar={<Skeleton className="h-10 w-full max-w-xl" />}>
+      <div className="grid gap-4 fit:min-h-0 fit:flex-1 fit:grid-cols-[288px_minmax(0,1fr)]" aria-busy="true">
+        <Skeleton className="h-[420px] rounded-lg fit:h-auto" />
+        <Skeleton className="h-[420px] rounded-lg fit:h-auto" />
       </div>
-    </div>
+    </AppPage>
   );
 }
 
@@ -42,26 +44,33 @@ export default function Scenarios() {
   if (loading) return <LoadingState />;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Scenarios" description="Try a decision before you make it and see what it does to your money." />
-      {error && <Notice tone="error" title="Couldn't load your numbers">{error} Scenarios below use example figures.</Notice>}
-      {!finances && !error && (
-        <Notice tone="info" title="Using example figures">
-          Add your income and expenses on the Finances page to base these scenarios on your own numbers.
-        </Notice>
-      )}
-
-      <Tabs value={tab} onValueChange={setTab} className="space-y-5">
-        <TabsList aria-label="Scenario">
-          {TABS.map((t) => (
-            <TabsTrigger key={t.id} value={t.id}>
-              {t.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+    <Tabs value={tab} onValueChange={setTab} className="fit:h-full fit:min-h-0">
+      <AppPage
+        title={TITLE}
+        description={DESCRIPTION}
+        toolbar={
+          <TabsList aria-label="Scenario" className="shrink-0">
+            {TABS.map((t) => (
+              <TabsTrigger key={t.id} value={t.id}>
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        }
+      >
+        {error && (
+          <Notice tone="error" title="Couldn't load your numbers">
+            {error} Scenarios below use example figures.
+          </Notice>
+        )}
+        {!finances && !error && (
+          <Notice tone="info" title="Using example figures">
+            Add your income and expenses on the Finances page to base these scenarios on your own numbers.
+          </Notice>
+        )}
 
         {SCENARIOS.map((s) => (
-          <TabsContent key={s.id} value={s.id}>
+          <TabsContent key={s.id} value={s.id} className={PANEL}>
             <ScenarioPanel
               scenario={s}
               finances={finances}
@@ -73,10 +82,10 @@ export default function Scenarios() {
           </TabsContent>
         ))}
 
-        <TabsContent value="tax">
+        <TabsContent value="tax" className={PANEL}>
           <TaxRegimeOptimizer key={financesKey} finances={finances} />
         </TabsContent>
-      </Tabs>
-    </div>
+      </AppPage>
+    </Tabs>
   );
 }

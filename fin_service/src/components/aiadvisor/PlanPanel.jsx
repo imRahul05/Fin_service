@@ -1,21 +1,14 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { Link } from "react-router";
+import { ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AiPanel } from "@/components/ui/ai-panel";
+import { Meter } from "@/components/ui/feedback";
 import { getFinancialAdvice } from "@/services/AIService";
 import { computeFinancialDataHash } from "@/utils/aiCache";
 import { aggregateFinancials, formatCurrency } from "@/utils/financialUtils";
-import { ToolCard } from "./ToolCard";
+import { AnswerEmpty, FigureList, ToolCard, ToolLayout } from "./ToolCard";
 import { useAiRequest } from "@/hooks/useAiRequest";
-
-function Figure({ label, value, tone }) {
-  return (
-    <div className="min-w-0 rounded-md bg-surface-2 px-3.5 py-3">
-      <dt className="text-xs text-ink-3">{label}</dt>
-      <dd className={`mt-0.5 truncate text-[15px] font-semibold tabular-nums ${tone || "text-ink"}`}>{value}</dd>
-    </div>
-  );
-}
 
 /** Personal plan: advice on the whole profile. Loads on open (cached answers are free). */
 export default function PlanPanel({ finances, userId }) {
@@ -47,39 +40,53 @@ export default function PlanPanel({ finances, userId }) {
     fetchAdvice(false);
   }, [fetchAdvice]);
 
+  const rate = Math.round(totals.savingsRate);
+  const hasIncome = totals.totalIncome > 0;
+
   return (
-    <div className="space-y-4">
+    <ToolLayout>
       <ToolCard
-        title="Personal plan"
-        description="Advice on your whole picture: income, spending, savings and debt."
+        fill={false}
+        title="Your numbers"
+        description="The plan is written from what you've saved in Finances."
         action={
           <Button asChild variant="secondary" size="sm">
             <Link to="/finance-input">Update numbers</Link>
           </Button>
         }
-        footerNote="The plan uses the numbers saved in Finances."
       >
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Figure label="Monthly income" value={formatCurrency(totals.totalIncome)} />
-          <Figure label="Monthly spending" value={formatCurrency(totals.totalExpenses)} />
-          <Figure
-            label="Saved each month"
-            value={`${formatCurrency(totals.monthlySavings)} (${Math.round(totals.savingsRate)}%)`}
-            tone={totals.monthlySavings < 0 ? "text-neg" : "text-pos"}
+        <div className="space-y-5">
+          <FigureList
+            items={[
+              ["Monthly income", formatCurrency(totals.totalIncome)],
+              ["Monthly spending", formatCurrency(totals.totalExpenses)],
+              ["Saved each month", formatCurrency(totals.monthlySavings), totals.monthlySavings < 0 ? "text-neg" : "text-pos"],
+              ["Loans outstanding", formatCurrency(totals.totalLoans)],
+            ]}
           />
-          <Figure label="Loans outstanding" value={formatCurrency(totals.totalLoans)} />
-        </dl>
+          {hasIncome && (
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between text-[13px]">
+                <span className="text-ink-3">Savings rate</span>
+                <span className="font-medium tabular-nums text-ink">{rate}%</span>
+              </div>
+              <Meter value={Math.max(0, rate)} tone={rate < 0 ? "neg" : rate < 20 ? "warn" : "pos"} label="Savings rate" />
+            </div>
+          )}
+        </div>
       </ToolCard>
 
       <AiPanel
+        fill
+        sectioned
         title="Your plan"
         meta={result.generatedAt ? `Written ${result.generatedAt}` : undefined}
         loading={result.loading}
         error={result.error}
         content={result.text}
         onRefresh={() => fetchAdvice(true)}
-        empty={<p className="text-[13px] text-ink-3">Your plan will appear here.</p>}
+        empty={<AnswerEmpty icon={ListChecks} title="Your plan will appear here" />}
       />
-    </div>
+    </ToolLayout>
   );
 }

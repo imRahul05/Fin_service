@@ -6,6 +6,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * "fit": desktop screens tall enough to show a whole page at once. App pages
+ * fill the window and scroll inside their panels instead of the page growing.
+ * Phones and short windows keep normal page scrolling.
+ */
+@custom-variant fit (@media (min-width: 1024px) and (min-height: 640px));
+
+/*
  * FinSage design tokens. Every colour in the app comes from one of these
  * variables, so light and dark themes stay in step. See DESIGN.md for usage.
  */

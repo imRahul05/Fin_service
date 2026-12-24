@@ -1,9 +1,10 @@
 import { Card } from "@/components/ui/card";
 import { Stat } from "@/components/ui/stat";
+import { cn } from "@/lib/utils";
 import { formatCompactINR, formatCurrency } from "@/utils/financialUtils";
 import { formatPercent } from "./labels";
 
-/** Four headline figures for the chosen period. `scale` is 1 (month) or 12 (year). */
+/** Four headline figures for the chosen period in one slim strip. `scale` is 1 (month) or 12 (year). */
 export default function SummaryStats({ totals, scale, periodWord }) {
   const saved = totals.monthlySavings * scale;
   const rate = totals.savingsRate;
@@ -30,19 +31,17 @@ export default function SummaryStats({ totals, scale, periodWord }) {
   ];
 
   return (
-    <Card className="grid grid-cols-2 lg:grid-cols-4">
+    <Card className="grid shrink-0 grid-cols-2 lg:grid-cols-4">
       {items.map((item, i) => (
         <Stat
           key={item.label}
           {...item}
-          className={[
-            "p-5",
+          className={cn(
+            "px-5 py-4",
             i % 2 === 1 && "border-l border-line",
             i >= 2 && "border-t border-line lg:border-t-0",
             i === 2 && "lg:border-l",
-          ]
-            .filter(Boolean)
-            .join(" ")}
+          )}
         />
       ))}
     </Card>

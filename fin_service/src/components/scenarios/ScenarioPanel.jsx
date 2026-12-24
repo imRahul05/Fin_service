@@ -8,13 +8,16 @@ import { cn } from "@/lib/utils";
 import { aggregateFinancials } from "@/utils/financialUtils";
 import { computeScenarioHash } from "@/utils/aiCache";
 import { simulateScenario } from "@/services/AIService";
+import { useAiResult } from "@/hooks/useAiResult";
 import ScenarioFields from "./ScenarioFields";
 import ProjectionChart from "./ProjectionChart";
-import ResultStat from "./ResultStat";
+import { ResultStrip } from "./ResultStat";
+import ScenarioLayout, { ViewSwitch } from "./ScenarioLayout";
 import { currentDataFor, num } from "./models";
-import { useAiResult } from "@/hooks/useAiResult";
 
-/** One what-if scenario: inputs on the left, live projection and AI explanation on the right. */
+const AI_COVERS = ["Projections at 1, 5 and 10 years", "The effect on your savings and debt", "Pros and cons", "Alternatives worth a look"];
+
+/** One what-if scenario: inputs, live results and chart, and the AI explanation. */
 export default function ScenarioPanel({ scenario, finances, values, defaults, onChange, onReset }) {
   const totals = useMemo(() => aggregateFinancials(finances), [finances]);
   const errors = useMemo(() => scenario.validate?.(values) || {}, [scenario, values]);
@@ -23,6 +26,7 @@ export default function ScenarioPanel({ scenario, finances, values, defaults, on
     [scenario, values, totals, finances],
   );
   const [chartKey, setChartKey] = useState(result.charts[0].key);
+  const [view, setView] = useState("main");
   const chart = result.charts.find((c) => c.key === chartKey) || result.charts[0];
   const hasErrors = Object.keys(errors).length > 0;
   const changed = JSON.stringify(values) !== JSON.stringify(defaults);
@@ -32,7 +36,9 @@ export default function ScenarioPanel({ scenario, finances, values, defaults, on
   const scenarioData = useMemo(
     () => ({
       type: scenario.aiType,
-      params: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, typeof v === "string" && Number.isNaN(Number(v)) ? v : num(v)])),
+      params: Object.fromEntries(
+        Object.entries(values).map(([k, v]) => [k, typeof v === "string" && Number.isNaN(Number(v)) ? v : num(v)]),
+      ),
       results: Object.fromEntries(result.stats.map((s) => [s.label, s.value])),
     }),
     [scenario.aiType, values, result.stats],
@@ -41,81 +47,84 @@ export default function ScenarioPanel({ scenario, finances, values, defaults, on
   const run = useCallback((options) => simulateScenario(currentData, scenarioData, options), [currentData, scenarioData]);
   const ai = useAiResult({ category: "scenario", hash, run });
 
-  return (
-    <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-      <Card className="lg:sticky lg:top-20">
-        <CardHeader title="Your assumptions" description={scenario.description} />
-        <CardBody>
-          <ScenarioFields fields={scenario.fields} values={values} errors={errors} onChange={onChange} />
-        </CardBody>
-        <CardFooter>
-          <span>Results update as you type.</span>
-          <Button variant="ghost" size="sm" onClick={onReset} disabled={!changed} className="-mr-2">
-            <RotateCcw aria-hidden="true" />
-            Reset
-          </Button>
-        </CardFooter>
-      </Card>
+  const inputs = (
+    <Card fill>
+      <CardHeader title="Your assumptions" description={scenario.description} className="pt-4" />
+      <CardBody scroll className="pt-4">
+        <ScenarioFields fields={scenario.fields} values={values} errors={errors} onChange={onChange} />
+      </CardBody>
+      <CardFooter className="shrink-0">
+        <span>Updates as you type</span>
+        <Button variant="ghost" size="sm" onClick={onReset} disabled={!changed} className="-mr-2">
+          <RotateCcw aria-hidden="true" />
+          Reset
+        </Button>
+      </CardFooter>
+    </Card>
+  );
 
-      <div className="min-w-0 space-y-4">
-        <Card className={cn("overflow-hidden", hasErrors && "opacity-60")}>
-          <div className="grid grid-cols-2 border-b border-line 2xl:grid-cols-4">
-            {result.stats.map((s, i) => (
-              <ResultStat
-                key={s.label}
-                {...s}
-                className={cn(
-                  "p-4 sm:p-5",
-                  i % 2 === 1 && "border-l border-line",
-                  i >= 2 && "border-t border-line 2xl:border-t-0",
-                  i === 2 && "2xl:border-l",
-                )}
-              />
-            ))}
-          </div>
-          <CardHeader
-            className="pt-4"
-            title={chart.label}
-            action={
-              result.charts.length > 1 && (
-                <Segmented
-                  size="sm"
-                  value={chart.key}
-                  onChange={setChartKey}
-                  options={result.charts.map((c) => ({ value: c.key, label: c.label }))}
-                  aria-label="Chart"
-                />
-              )
-            }
+  const main = (
+    <Card fill className={cn("overflow-hidden fit:flex-1", hasErrors && "opacity-60")}>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-5 pt-4">
+        <ViewSwitch value={view} onChange={setView} mainLabel="Projection" />
+        <h2 className="text-[15px] font-semibold leading-6 text-ink max-[1399px]:fit:hidden">{chart.label}</h2>
+        {result.charts.length > 1 && (
+          <Segmented
+            size="sm"
+            value={chart.key}
+            onChange={setChartKey}
+            options={result.charts.map((c) => ({ value: c.key, label: c.label }))}
+            aria-label="Chart"
           />
-          <CardBody className="pt-3">
-            <ProjectionChart chart={chart} />
-          </CardBody>
-          <CardFooter className="justify-start">{result.note}</CardFooter>
-        </Card>
-
-        <AiPanel
-          title="What this means for you"
-          meta={ai.meta}
-          loading={ai.loading}
-          error={ai.error}
-          content={ai.content}
-          onRefresh={ai.content ? () => ai.generate(true) : undefined}
-          onRetry={() => ai.generate(Boolean(ai.content))}
-          empty={
-            <div className="flex flex-col items-start gap-3 py-1">
-              <p className="text-sm text-ink-2">
-                Get a plain-language read of these numbers: 1, 5 and 10 year projections, the effect on your savings and debt,
-                pros and cons, and alternatives worth a look.
-              </p>
-              <Button variant="ai" onClick={() => ai.generate(false)} disabled={hasErrors}>
-                <Sparkles aria-hidden="true" />
-                Explain this scenario
-              </Button>
-            </div>
-          }
-        />
+        )}
       </div>
-    </div>
+      <CardBody className="flex flex-col pt-3 fit:min-h-0 fit:flex-1">
+        <ProjectionChart chart={chart} />
+      </CardBody>
+      <CardFooter className="shrink-0 justify-start">{result.note}</CardFooter>
+    </Card>
+  );
+
+  const renderAi = (placement) => (
+    <AiPanel
+      fill
+      sectioned
+      className="fit:flex-1"
+      title="What this means"
+      meta={ai.meta}
+      loading={ai.loading}
+      error={ai.error}
+      content={ai.content}
+      actions={placement === "inline" && <ViewSwitch value={view} onChange={setView} mainLabel="Projection" />}
+      onRefresh={ai.content ? () => ai.generate(true) : undefined}
+      onRetry={() => ai.generate(Boolean(ai.content))}
+      empty={
+        <div className="flex flex-col items-start gap-4 py-1">
+          <p className="text-sm text-ink-2">A plain-language read of these numbers, written when you ask for it.</p>
+          <ul className="space-y-2 text-[13px] text-ink-2">
+            {AI_COVERS.map((item) => (
+              <li key={item} className="flex items-center gap-2">
+                <span className="size-1.5 shrink-0 rounded-full bg-ai" aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <Button variant="ai" onClick={() => ai.generate(false)} disabled={hasErrors}>
+            <Sparkles aria-hidden="true" />
+            Explain this scenario
+          </Button>
+        </div>
+      }
+    />
+  );
+
+  return (
+    <ScenarioLayout
+      view={view}
+      inputs={inputs}
+      summary={<ResultStrip stats={result.stats} className={cn(hasErrors && "opacity-60")} />}
+      main={main}
+      renderAi={renderAi}
+    />
   );
 }

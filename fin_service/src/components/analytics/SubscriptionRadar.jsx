@@ -20,17 +20,63 @@ function Figure({ label, value, hint }) {
   );
 }
 
+function SubscriptionRow({ sub, onAsk }) {
+  const annual = sub.period === "annual";
+  const monthly = annual ? sub.amount / 12 : sub.amount;
+  const per = annual ? "a year" : "a month";
+  return (
+    <li className="flex items-center gap-3 py-3 sm:gap-4">
+      <span
+        className="hidden size-9 shrink-0 items-center justify-center rounded-md bg-surface-2 text-sm font-semibold text-ink-2 sm:flex"
+        aria-hidden="true"
+      >
+        {sub.name.charAt(0)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-ink">{sub.name}</p>
+        <p className="truncate text-xs text-ink-3">
+          {sub.category} · {sub.paymentMode}
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-sm font-medium tabular-nums text-ink">
+          {formatCurrency(sub.amount)} <span className="font-normal text-ink-3">{per}</span>
+        </p>
+        {annual && <p className="text-xs tabular-nums text-ink-3">{formatCurrency(monthly)} a month</p>}
+      </div>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="size-9 px-0 sm:h-9 sm:w-auto sm:px-3"
+        onClick={() =>
+          onAsk(
+            `I pay ${formatCurrency(sub.amount)} ${per} for ${sub.name}. Is it worth keeping, and is there a cheaper way to get the same thing?`,
+          )
+        }
+        aria-label={`Ask FinSage whether ${sub.name} is worth keeping`}
+      >
+        <MessageCircleQuestion aria-hidden="true" />
+        <span className="hidden sm:inline">Worth keeping?</span>
+      </Button>
+    </li>
+  );
+}
+
 /**
  * Recurring payments found in the transactions (or the subscriptions line of
  * fixed expenses), what they cost, and a way to ask whether each is worth it.
+ * Pass `audit` when the caller already ran detectSubscriptions.
  */
-export default function SubscriptionRadar({ transactions = [], fixedExpenses = {}, className }) {
+export default function SubscriptionRadar({ transactions = [], fixedExpenses = {}, audit: givenAudit, className }) {
   const { openCopilot } = useCopilot();
-  const audit = useMemo(() => detectSubscriptions(transactions, fixedExpenses), [transactions, fixedExpenses]);
+  const audit = useMemo(
+    () => givenAudit || detectSubscriptions(transactions, fixedExpenses),
+    [givenAudit, transactions, fixedExpenses],
+  );
   const count = audit.subscriptions.length;
 
   return (
-    <Card className={className}>
+    <Card fill className={className}>
       <CardHeader
         icon={Repeat}
         title="Recurring payments"
@@ -40,16 +86,18 @@ export default function SubscriptionRadar({ transactions = [], fixedExpenses = {
             : "Subscriptions and auto-debits found in your transactions show here."
         }
       />
-      <CardBody className="space-y-5 pt-4">
-        {count === 0 ? (
+      {count === 0 ? (
+        <CardBody>
           <EmptyState
             icon={Repeat}
             title="No recurring payments found"
             description="Add subscriptions to your expenses or log them as transactions to see what they cost over a year."
             className="py-8"
           />
-        ) : (
-          <>
+        </CardBody>
+      ) : (
+        <>
+          <div className="shrink-0 px-5 pt-4">
             <div className="grid divide-y divide-line rounded-md bg-surface-2 sm:grid-cols-3 sm:gap-3 sm:divide-y-0 sm:bg-transparent">
               <Figure label="Monthly cost" value={formatCurrency(audit.monthlyTotal)} />
               <Figure label="Yearly cost" value={formatCurrency(audit.annualTotal)} />
@@ -59,53 +107,16 @@ export default function SubscriptionRadar({ transactions = [], fixedExpenses = {
                 hint="After 10 years at 12% a year"
               />
             </div>
-
-            <ul className="divide-y divide-line rounded-md border border-line">
-              {audit.subscriptions.map((sub) => {
-                const annual = sub.period === "annual";
-                const monthly = annual ? sub.amount / 12 : sub.amount;
-                const per = annual ? "a year" : "a month";
-                return (
-                  <li key={sub.id} className="flex items-center gap-3 px-4 py-3 sm:gap-4">
-                    <span
-                      className="hidden size-9 shrink-0 items-center sm:flex justify-center rounded-md bg-surface-2 text-sm font-semibold text-ink-2"
-                      aria-hidden="true"
-                    >
-                      {sub.name.charAt(0)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink">{sub.name}</p>
-                      <p className="truncate text-xs text-ink-3">
-                        {sub.category} · {sub.paymentMode}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-sm font-medium tabular-nums text-ink">
-                        {formatCurrency(sub.amount)} <span className="font-normal text-ink-3">{per}</span>
-                      </p>
-                      {annual && <p className="text-xs tabular-nums text-ink-3">{formatCurrency(monthly)} a month</p>}
-                    </div>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="size-9 px-0 sm:h-9 sm:w-auto sm:px-3"
-                      onClick={() =>
-                        openCopilot(
-                          `I pay ${formatCurrency(sub.amount)} ${per} for ${sub.name}. Is it worth keeping, and is there a cheaper way to get the same thing?`,
-                        )
-                      }
-                      aria-label={`Ask FinSage whether ${sub.name} is worth keeping`}
-                    >
-                      <MessageCircleQuestion aria-hidden="true" />
-                      <span className="hidden sm:inline">Worth keeping?</span>
-                    </Button>
-                  </li>
-                );
-              })}
+          </div>
+          <CardBody scroll className="pt-2">
+            <ul className="divide-y divide-line">
+              {audit.subscriptions.map((sub) => (
+                <SubscriptionRow key={sub.id} sub={sub} onAsk={openCopilot} />
+              ))}
             </ul>
-          </>
-        )}
-      </CardBody>
+          </CardBody>
+        </>
+      )}
     </Card>
   );
 }

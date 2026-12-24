@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/tabs";
@@ -6,7 +7,7 @@ import { AiPanel } from "@/components/ui/ai-panel";
 import { simulateScenario } from "@/services/AIService";
 import { computeScenarioHash } from "@/utils/aiCache";
 import { aggregateFinancials, calculateEMI, calculateFutureValue, formatCurrency } from "@/utils/financialUtils";
-import { NumberField, ToolCard } from "./ToolCard";
+import { AnswerColumn, AnswerEmpty, FigureTiles, NumberField, ToolCard, ToolLayout } from "./ToolCard";
 import { useAiRequest } from "@/hooks/useAiRequest";
 
 const TYPES = [
@@ -34,19 +35,6 @@ const PURCHASES = [
 ];
 
 const clampYears = (n) => Math.min(30, Math.max(1, Math.round(n) || 1));
-
-function Quick({ items }) {
-  return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {items.map(([label, value, tone]) => (
-        <div key={label} className="rounded-md bg-surface-2 px-3.5 py-3">
-          <dt className="text-xs text-ink-3">{label}</dt>
-          <dd className={`mt-0.5 text-[15px] font-semibold tabular-nums ${tone || "text-ink"}`}>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 function StrategySelect({ label, value, onChange }) {
   return (
@@ -138,11 +126,13 @@ export default function WhatIfPanel({ finances, userId }) {
     });
   };
 
+  const pair = "grid grid-cols-2 gap-x-3 gap-y-4";
+
   return (
-    <div className="space-y-4">
+    <ToolLayout>
       <ToolCard
         title="What if"
-        description="Try a salary change, an investment switch or a big purchase before you make it. Quick numbers update as you type; the AI adds the wider view."
+        description="Try a change before you make it. Quick numbers update as you type."
         footerNote="Returns are long-run averages, not promises."
         action={
           <Button variant="primary" onClick={() => simulate(false)} loading={result.loading} disabled={!canRun}>
@@ -150,29 +140,33 @@ export default function WhatIfPanel({ finances, userId }) {
           </Button>
         }
       >
-        <div className="space-y-5">
-          <Segmented aria-label="Scenario" value={type} onChange={setType} options={TYPES} />
+        <div className="space-y-4">
+          <Segmented aria-label="Scenario" value={type} onChange={setType} options={TYPES} className="flex w-full [&>button]:flex-1" />
 
           {type === "career" && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <>
               <NumberField label="Current monthly income" prefix="₹" value={career.currentSalary} onChange={setCareerKey("currentSalary")} />
               <NumberField label="New monthly income" prefix="₹" value={career.newSalary} onChange={setCareerKey("newSalary")} />
-              <NumberField label="Years to look ahead" min={1} max={30} value={career.yearsToSimulate} onChange={setCareerKey("yearsToSimulate")} />
-              <NumberField label="Yearly raise" suffix="%" min={0} max={30} value={career.annualGrowthRate} onChange={setCareerKey("annualGrowthRate")} />
-            </div>
+              <div className={pair}>
+                <NumberField label="Years ahead" min={1} max={30} value={career.yearsToSimulate} onChange={setCareerKey("yearsToSimulate")} />
+                <NumberField label="Yearly raise" suffix="%" min={0} max={30} value={career.annualGrowthRate} onChange={setCareerKey("annualGrowthRate")} />
+              </div>
+            </>
           )}
 
           {type === "investment" && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <>
               <StrategySelect label="Where it goes now" value={investment.currentStrategy} onChange={setInvestmentKey("currentStrategy")} />
               <StrategySelect label="Where it could go" value={investment.newStrategy} onChange={setInvestmentKey("newStrategy")} />
-              <NumberField label="Amount each month" prefix="₹" value={investment.monthlySavings} onChange={setInvestmentKey("monthlySavings")} />
-              <NumberField label="Years to look ahead" min={1} max={30} value={investment.yearsToSimulate} onChange={setInvestmentKey("yearsToSimulate")} />
-            </div>
+              <div className={pair}>
+                <NumberField label="Each month" prefix="₹" value={investment.monthlySavings} onChange={setInvestmentKey("monthlySavings")} />
+                <NumberField label="Years ahead" min={1} max={30} value={investment.yearsToSimulate} onChange={setInvestmentKey("yearsToSimulate")} />
+              </div>
+            </>
           )}
 
           {type === "purchase" && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <>
               <Field label="What you're buying">
                 {(aria) => (
                   <Select {...aria} value={purchase.itemType} onChange={(e) => setPurchaseKey("itemType")(e.target.value)}>
@@ -184,27 +178,37 @@ export default function WhatIfPanel({ finances, userId }) {
                   </Select>
                 )}
               </Field>
-              <NumberField label="Total cost" prefix="₹" value={purchase.itemCost} onChange={setPurchaseKey("itemCost")} />
-              <NumberField label="Down payment" prefix="₹" error={purchaseError} value={purchase.downPayment} onChange={setPurchaseKey("downPayment")} />
-              <NumberField label="Loan term" suffix="years" min={1} max={30} value={purchase.loanTermYears} onChange={setPurchaseKey("loanTermYears")} />
-              <NumberField label="Interest rate" suffix="%" min={1} max={20} step={0.1} value={purchase.interestRate} onChange={setPurchaseKey("interestRate")} />
-            </div>
+              <div className={pair}>
+                <NumberField label="Total cost" prefix="₹" value={purchase.itemCost} onChange={setPurchaseKey("itemCost")} />
+                <NumberField label="Down payment" prefix="₹" error={purchaseError} value={purchase.downPayment} onChange={setPurchaseKey("downPayment")} />
+                <NumberField label="Loan term" suffix="years" min={1} max={30} value={purchase.loanTermYears} onChange={setPurchaseKey("loanTermYears")} />
+                <NumberField label="Interest rate" suffix="%" min={1} max={20} step={0.1} value={purchase.interestRate} onChange={setPurchaseKey("interestRate")} />
+              </div>
+            </>
           )}
-
-          {quick.length > 0 && <Quick items={quick} />}
         </div>
       </ToolCard>
 
-      <AiPanel
-        title="Scenario view"
-        meta={result.generatedAt ? `Written ${result.generatedAt}` : undefined}
-        loading={result.loading}
-        error={result.error}
-        content={result.text}
-        onRefresh={result.text ? () => simulate(true) : undefined}
-        onRetry={() => simulate(true)}
-        empty={<p className="text-[13px] text-ink-3">Set the numbers above and select Run scenario.</p>}
-      />
-    </div>
+      <AnswerColumn>
+        {quick.length > 0 && <FigureTiles items={quick} />}
+        <AiPanel
+          fill
+          sectioned
+          className="fit:flex-1"
+          title="Scenario view"
+          meta={result.generatedAt ? `Written ${result.generatedAt}` : undefined}
+          loading={result.loading}
+          error={result.error}
+          content={result.text}
+          onRefresh={result.text ? () => simulate(true) : undefined}
+          onRetry={() => simulate(true)}
+          empty={
+            <AnswerEmpty icon={GitBranch} title="No scenario yet">
+              Set the numbers and select Run scenario. The AI looks at what the change means for your savings, debt and goals.
+            </AnswerEmpty>
+          }
+        />
+      </AnswerColumn>
+    </ToolLayout>
   );
 }

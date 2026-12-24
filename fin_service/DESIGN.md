@@ -49,22 +49,33 @@ Geist (UI) and Geist Mono (dates, ids, keyboard hints), self-hosted with `@fonts
 | Sections | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent`; `Segmented` for 2 to 5 options |
 | Overlays | `Dialog` (bottom sheet on phones), `Sheet` (right panel) |
 | States | `Skeleton`, `SkeletonText`, `EmptyState`, `Notice`, `Meter` |
-| AI output | `AiPanel` (handles loading, error and Markdown), `Markdown`, `AiMark` |
+| AI output | `AiPanel` (handles loading, error and Markdown; `sectioned`, `fill`), `Markdown`, `AiMark` |
 | Feedback | `useToast()` from `@/components/ui/toast` |
-| Page title | `PageHeader` (`title`, `description`, `actions`) |
+| Page frame | `AppPage` (`title`, `description`, `actions`, `toolbar`), `ScrollArea` from `@/components/ui/app-page` |
+| Page title (public pages) | `PageHeader` (`title`, `description`, `actions`) |
 | Charts | `react-chartjs-2` with `cartesianOptions()` / `doughnutOptions()` from `@/lib/charts` |
 
 Icons: `lucide-react` only, 16 px in controls, `aria-hidden`.
 
 ## Layout
 
-- App pages render inside `AppLayout`: 240 px dark sidebar, 64 px top bar with the page search (⌘K) and **Ask FinSage**, content column up to 1240 px.
-- Page rhythm: `PageHeader`, then sections separated by `space-y-6`. Grids: `grid gap-4 lg:grid-cols-3` or `lg:grid-cols-[1fr_360px]` for a main column with a side rail.
+- App pages render inside `AppLayout`: 240 px dark sidebar, 64 px top bar with the page search (⌘K) and **Ask FinSage**, content column up to 1480 px.
+- Page rhythm: `AppPage`, then a grid that fills the window on desktop. Grids: `grid gap-4 lg:grid-cols-3` or `lg:grid-cols-[1fr_360px]` for a main column with a side rail.
 - Phones: top bar with the page name, a five-item tab bar at the bottom (Overview, Finances, Insights, Scenarios, Advisor), Profile from the avatar.
+
+## One screen on desktop
+
+Desktop users should see a whole page without scrolling the page itself.
+
+- On screens at least 1024 px wide and 640 px tall, the `fit:` variant applies. `AppLayout` is then exactly one window tall and `<main>` does not grow.
+- Wrap every signed-in page in `AppPage` (`title`, `description`, `actions`, `toolbar`). Its body fills the rest of the window; build it as a grid with `fit:min-h-0 fit:flex-1`.
+- Long content scrolls inside its own panel: `Card fill` + `CardBody scroll`, `AiPanel fill`, or `ScrollArea`. Never let one card push the page down.
+- Split what does not fit into tabs (`Tabs`, `Segmented`) or a list-detail layout, not into a longer page. Long AI answers use `AiPanel sectioned`, which shows one `##` section at a time.
+- Check every page at 1440×900 and 1280×800 (no page scroll) and at 390 px wide (normal scrolling, one column).
 
 ## AI calls
 
-All AI goes through `src/services/AIService.js`, which calls `POST /api/generate` with a task name and data. The server owns the prompts, model and limits. Functions throw `AiRequestError` with a message safe to show; pass it to `AiPanel error`.
+All AI goes through `src/services/AIService.js`, which calls the Neon Function at `POST /api/v1/generate` with a task name and data. The server owns the prompts, model and limits. Functions throw `AiRequestError` with a message safe to show; pass it to `AiPanel error`.
 
 ## Formatting money
 

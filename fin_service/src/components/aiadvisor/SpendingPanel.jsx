@@ -4,11 +4,11 @@ import { ReceiptText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/tabs";
 import { AiPanel } from "@/components/ui/ai-panel";
-import { EmptyState } from "@/components/ui/feedback";
+import { EmptyState, Meter } from "@/components/ui/feedback";
 import { analyzeSpendingBehavior } from "@/services/AIService";
 import { computeSpendingHash } from "@/utils/aiCache";
 import { formatCurrency } from "@/utils/financialUtils";
-import { ToolCard } from "./ToolCard";
+import { AnswerEmpty, FigureList, ToolCard, ToolLayout } from "./ToolCard";
 import { hasCachedAnswer, useAiRequest } from "@/hooks/useAiRequest";
 
 const RANGES = [
@@ -32,6 +32,17 @@ function inRange(transactions, months) {
   const list = dated.filter(({ d }) => d > from).map(({ t }) => t);
   const first = new Date(Math.min(...list.map((t) => new Date(t.date).getTime())));
   return { list, from: first, to };
+}
+
+/** The four categories with the most spending, largest first. */
+function topCategories(list) {
+  const byCategory = new Map();
+  for (const t of list) {
+    if (t.type !== "expense") continue;
+    const key = t.category || "Other";
+    byCategory.set(key, (byCategory.get(key) || 0) + (Number(t.amount) || 0));
+  }
+  return [...byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
 }
 
 export default function SpendingPanel({ transactions, userId }) {
@@ -61,7 +72,7 @@ export default function SpendingPanel({ transactions, userId }) {
 
   if (!transactions.length) {
     return (
-      <ToolCard title="Spending review" description="Patterns, repeat costs and places to save in your transactions.">
+      <ToolCard fill={false} title="Spending review" description="Patterns, repeat costs and places to save in your transactions.">
         <EmptyState
           icon={ReceiptText}
           title="No transactions yet"
@@ -76,35 +87,60 @@ export default function SpendingPanel({ transactions, userId }) {
     );
   }
 
+  const income = list.filter((t) => t.type === "income").reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const top = topCategories(list);
+
   return (
-    <div className="space-y-4">
+    <ToolLayout>
       <ToolCard
+        fill={false}
         title="Spending review"
         description="Patterns, repeat costs and places to save in your transactions."
-        footerNote={
-          from && to
-            ? `${list.length} transactions, ${dateFmt.format(from)} to ${dateFmt.format(to)}`
-            : `${list.length} transactions`
-        }
+        footerNote={`${list.length} transactions`}
         action={
           <Button variant="primary" onClick={() => analyse(true)} loading={result.loading} disabled={!list.length}>
             {result.text ? "Review again" : "Review spending"}
           </Button>
         }
       >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-5">
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-ink-2">Period</p>
-            <Segmented aria-label="Period" value={range} onChange={setRange} options={RANGES} />
+            <Segmented aria-label="Period" value={range} onChange={setRange} options={RANGES} className="flex w-full [&>button]:flex-1" />
+            {from && to && (
+              <p className="text-xs text-ink-3">
+                {dateFmt.format(from)} to {dateFmt.format(to)}
+              </p>
+            )}
           </div>
-          <div className="sm:text-right">
-            <p className="text-xs text-ink-3">Spent in this period</p>
-            <p className="text-lg font-semibold tabular-nums text-ink">{formatCurrency(spent)}</p>
-          </div>
+          <FigureList
+            items={[
+              ["Spent in this period", formatCurrency(spent)],
+              ...(income > 0 ? [["Came in", formatCurrency(income), "text-pos"]] : []),
+            ]}
+          />
+          {top.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[13px] font-medium text-ink-2">Biggest categories</p>
+              <ul className="space-y-2">
+                {top.map(([category, amount]) => (
+                  <li key={category} className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                      <span className="min-w-0 text-ink-2">{category}</span>
+                      <span className="shrink-0 tabular-nums text-ink">{formatCurrency(amount)}</span>
+                    </div>
+                    <Meter value={spent > 0 ? (amount / spent) * 100 : 0} tone="accent" label={`${category} share of spending`} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </ToolCard>
 
       <AiPanel
+        fill
+        sectioned
         title="Spending review"
         meta={result.generatedAt ? `Written ${result.generatedAt}` : undefined}
         loading={result.loading}
@@ -112,8 +148,12 @@ export default function SpendingPanel({ transactions, userId }) {
         content={result.text}
         onRefresh={result.text ? () => analyse(true) : undefined}
         onRetry={() => analyse(true)}
-        empty={<p className="text-[13px] text-ink-3">Choose a period and select Review spending.</p>}
+        empty={
+          <AnswerEmpty icon={ReceiptText} title="No review yet">
+            Choose a period and select Review spending. The review looks for patterns, repeat costs and places to save.
+          </AnswerEmpty>
+        }
       />
-    </div>
+    </ToolLayout>
   );
 }

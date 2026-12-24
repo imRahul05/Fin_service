@@ -2,17 +2,8 @@ import { Badge } from "@/components/ui/badge";
 import { Stat } from "@/components/ui/stat";
 import { AiMark } from "@/components/ui/ai-panel";
 import { formatCurrency } from "@/utils/financialUtils";
+import { INCOME, MONTHS, NET_WORTH, SAVED } from "./sampleData";
 
-// Illustrative figures for the landing page only; labelled as sample data.
-const INCOME = 160000;
-const MONTHS = [
-  ["Jul", 128000],
-  ["Aug", 134000],
-  ["Sep", 119000],
-  ["Oct", 142000],
-  ["Nov", 126000],
-  ["Dec", 121500],
-];
 const SCALE = 180000;
 
 /** A small, static rendering of the dashboard, built from the real UI parts. */
@@ -28,9 +19,9 @@ export default function ProductPreview() {
       </div>
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 px-5 pt-5 sm:grid-cols-3">
-        <Stat size="sm" label="Net worth" value={formatCurrency(1842300)} delta="6.1%" trend="up" hint="Since July" />
-        <Stat size="sm" label="Saved this month" value={formatCurrency(38500)} hint="24% of income" />
-        <Stat size="sm" label="Spent this month" value={formatCurrency(121500)} delta="3.6%" trend="down" good={false} className="hidden sm:block" />
+        <Stat size="sm" label="Net worth" value={formatCurrency(NET_WORTH)} delta="6.1%" trend="up" hint="Since July" />
+        <Stat size="sm" label="Saved this month" value={formatCurrency(SAVED)} hint="24% of income" />
+        <Stat size="sm" label="Spent this month" value={formatCurrency(INCOME - SAVED)} delta="3.6%" trend="down" good={false} className="hidden sm:block" />
       </div>
 
       <div className="px-5 pt-6">
