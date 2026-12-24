@@ -1,7 +1,13 @@
 import { cn } from "@/lib/utils";
 
-export function Card({ className, as: Comp = "section", ...props }) {
-  return <Comp className={cn("rounded-lg border border-line bg-surface shadow-xs", className)} {...props} />;
+/** `fill` makes the card a flex column that can grow and hold a scrolling body on desktop. */
+export function Card({ className, as: Comp = "section", fill = false, ...props }) {
+  return (
+    <Comp
+      className={cn("rounded-lg border border-line bg-surface shadow-xs", fill && "flex flex-col fit:min-h-0", className)}
+      {...props}
+    />
+  );
 }
 
 /** Title row: title and optional description on the left, actions on the right. */
@@ -25,8 +31,9 @@ export function CardHeader({ title, description, action, icon: Icon, className, 
   );
 }
 
-export function CardBody({ className, ...props }) {
-  return <div className={cn("p-5", className)} {...props} />;
+/** `scroll` lets the body scroll inside a `fill` card on desktop. */
+export function CardBody({ className, scroll = false, ...props }) {
+  return <div className={cn("p-5", scroll && "fit:min-h-0 fit:flex-1 fit:overflow-y-auto fit:overscroll-contain", className)} {...props} />;
 }
 
 export function CardFooter({ className, ...props }) {

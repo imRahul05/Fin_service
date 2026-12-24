@@ -5,7 +5,7 @@ const SUFFIX = { percent: "%", years: "years" };
 /** Renders a scenario's inputs from its field list. Values are kept as typed and parsed later. */
 export default function ScenarioFields({ fields, values, errors = {}, onChange }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+    <div className="grid gap-4 sm:grid-cols-2 fit:grid-cols-1">
       {fields
         .filter((f) => !f.showIf || f.showIf(values))
         .map((f) => (

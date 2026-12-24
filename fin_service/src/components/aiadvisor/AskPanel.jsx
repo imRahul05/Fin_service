@@ -1,89 +1,76 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MessageSquare } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Field, Textarea } from "@/components/ui/field";
-import { AiPanel } from "@/components/ui/ai-panel";
-import { useCopilot } from "@/context/CopilotContext";
-import { askFinancialQuestion } from "@/services/AIService";
-import { computeQuestionHash } from "@/utils/aiCache";
-import { ToolCard } from "./ToolCard";
+import { Card } from "@/components/ui/card";
+import { ChatComposer } from "./ChatComposer";
+import { ChatThread } from "./ChatThread";
 import { SuggestionChips } from "./SuggestionChips";
-import { useAiRequest } from "@/hooks/useAiRequest";
-
-const MAX_LENGTH = 2000;
+import { useChat } from "./useChat";
 
 const EXAMPLES = [
   "Old or new tax regime: which suits me this year?",
   "How big should my emergency fund be?",
   "Should I prepay my home loan or invest the extra?",
+  "Can I afford a ₹15 lakh car loan?",
 ];
 
-/** One question, one answer. For a back-and-forth, the chat drawer takes over. */
+/**
+ * Ask a question: a chat that fills the page on desktop, with the
+ * conversation scrolling above a message box that stays at the bottom.
+ */
 export default function AskPanel({ finances, userId }) {
-  const [question, setQuestion] = useState("");
-  const [asked, setAsked] = useState("");
-  const { run, ...result } = useAiRequest("custom_question");
-  const { openCopilot } = useCopilot();
+  const chat = useChat({ finances, userId });
+  const [input, setInput] = useState("");
+  const inputRef = useRef(null);
 
-  const ask = (text = question, forceRefresh = false) => {
-    const q = text.trim();
-    if (!q || result.loading) return;
-    setQuestion(q);
-    setAsked(q);
-    run({
-      request: () => askFinancialQuestion(q, finances, { userId, forceRefresh }),
-      hash: computeQuestionHash(q, finances),
-      userId,
-    });
+  const send = (text) => {
+    if (!chat.send(text)) return false;
+    setInput("");
+    return true;
   };
 
-  return (
-    <div className="space-y-4">
-      <ToolCard
-        title="Ask a question"
-        description="Anything about tax, saving, loans or investing. The answer uses your saved numbers."
-        footerNote={`${question.length} / ${MAX_LENGTH}`}
-        action={
-          <Button variant="primary" onClick={() => ask()} loading={result.loading} disabled={!question.trim()}>
-            Get answer
-          </Button>
-        }
-      >
-        <div className="space-y-4">
-          <Field label="Your question">
-            {(aria) => (
-              <Textarea
-                {...aria}
-                value={question}
-                maxLength={MAX_LENGTH}
-                onChange={(e) => setQuestion(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask();
-                }}
-                placeholder="For example: can I afford a ₹15 lakh car loan?"
-              />
-            )}
-          </Field>
-          <SuggestionChips label="Try one of these" items={EXAMPLES} onPick={(q) => ask(q)} disabled={result.loading} />
-        </div>
-      </ToolCard>
+  const clear = () => {
+    chat.clear();
+    setInput("");
+    inputRef.current?.focus();
+  };
 
-      {(asked || result.loading) && (
-        <AiPanel
-          title="Answer"
-          meta={asked}
-          loading={result.loading}
-          error={result.error}
-          content={result.text}
-          onRefresh={() => ask(asked, true)}
-          actions={
-            <Button variant="ghost" size="sm" aria-label="Follow up in chat" onClick={() => openCopilot(`Following up on "${asked.slice(0, 120)}": `)}>
-              <MessageSquare aria-hidden="true" />
-              <span className="hidden sm:inline">Follow up</span>
-            </Button>
+  const column = "mx-auto w-full max-w-3xl";
+
+  return (
+    <Card fill className="fit:flex-1">
+      <div className="px-4 py-5 sm:px-6 fit:min-h-0 fit:flex-1 fit:overflow-y-auto fit:overscroll-contain">
+        <ChatThread
+          className={column}
+          messages={chat.messages}
+          pending={chat.pending}
+          onRetry={chat.retry}
+          empty={
+            <div className="flex flex-col items-center py-8 text-center fit:py-14">
+              <span className="mb-4 flex size-11 items-center justify-center rounded-lg bg-ai-soft text-ai">
+                <MessageSquare className="size-5" aria-hidden="true" />
+              </span>
+              <h2 className="text-[17px] font-semibold text-ink">Ask about your money</h2>
+              <p className="mt-1 max-w-md text-[13px] leading-5 text-ink-3">
+                Tax, saving, loans or investing. Answers use the numbers you've saved, and you can follow up in the same chat.
+              </p>
+              <SuggestionChips items={EXAMPLES} onPick={send} disabled={chat.pending} className="mt-6 [&_ul]:justify-center" />
+            </div>
           }
         />
-      )}
-    </div>
+      </div>
+      <div className="shrink-0 border-t border-line px-4 py-3 sm:px-6">
+        <ChatComposer
+          id="advisor-question"
+          className={column}
+          inputRef={inputRef}
+          value={input}
+          onChange={setInput}
+          onSend={send}
+          pending={chat.pending}
+          onClear={clear}
+          canClear={chat.messages.length > 0}
+        />
+      </div>
+    </Card>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import emailjs from "@emailjs/browser";
-import { Mail, MessageSquareText } from "lucide-react";
+import { Link } from "react-router";
+import { CircleHelp, Mail, MessageSquareText } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
@@ -97,25 +98,35 @@ export default function ContactUsPage() {
   }
 
   return (
-    <>
-      <main id="main" className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:px-8 sm:py-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+    <div className="flex flex-col fit:min-h-[calc(100dvh-4rem)]">
+      <main
+        id="main"
+        className="mx-auto grid w-full max-w-6xl flex-1 content-center gap-8 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-16 fit:py-8"
+      >
         <div className="max-w-md">
           <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[36px]">Get in touch</h1>
           <p className="mt-3 text-[15px] leading-7 text-ink-2">
             Found a problem, have an idea, or need help with your account? Send a message and we'll reply by email.
           </p>
-          <ul className="mt-8 space-y-5">
+          <ul className="mt-7 space-y-5">
             <ContactPoint icon={MessageSquareText} title="Be specific">
               If something isn't working, tell us which page you were on and what you expected to happen.
             </ContactPoint>
             <ContactPoint icon={Mail} title="Keep it private">
               Please don't include passwords, card numbers or account numbers. We will never ask for them.
             </ContactPoint>
+            <ContactPoint icon={CircleHelp} title="Quick answers">
+              Questions about cost, accounts, bank links and AI limits are answered in the{" "}
+              <Link to={{ pathname: "/", hash: "#faq" }} className="font-medium text-accent underline-offset-4 hover:underline">
+                questions on the home page
+              </Link>
+              .
+            </ContactPoint>
           </ul>
         </div>
 
         <Card>
-          <CardBody className="p-6 sm:p-8">
+          <CardBody className="p-5 sm:p-7">
             {status === "sent" ? (
               <div className="space-y-5">
                 <Notice tone="success" title="Message sent">
@@ -127,7 +138,7 @@ export default function ContactUsPage() {
                 {remaining > 0 && <p className="text-xs text-ink-3">You can send another message in {remaining} seconds.</p>}
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-5">
+              <form onSubmit={handleSubmit} className="space-y-4">
                 {!CONFIGURED && (
                   <Notice tone="warn" title="The contact form isn't set up here yet">
                     This copy of FinSage has no email service configured, so messages can't be sent from this page.
@@ -139,7 +150,7 @@ export default function ContactUsPage() {
                   </Notice>
                 )}
 
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Name">
                     {(a11y) => <Input {...a11y} autoComplete="name" required maxLength={100} value={form.name} onChange={update("name")} />}
                   </Field>
@@ -162,7 +173,7 @@ export default function ContactUsPage() {
 
                 <Field label="Message" hint={`${form.message.length} of ${MAX_MESSAGE} characters`}>
                   {(a11y) => (
-                    <Textarea {...a11y} required rows={6} maxLength={MAX_MESSAGE} value={form.message} onChange={update("message")} className="min-h-36" />
+                    <Textarea {...a11y} required rows={5} maxLength={MAX_MESSAGE} value={form.message} onChange={update("message")} className="min-h-32" />
                   )}
                 </Field>
 
@@ -185,8 +196,8 @@ export default function ContactUsPage() {
           </CardBody>
         </Card>
       </main>
-      <Footer />
-    </>
+      <Footer compact />
+    </div>
   );
 }
 

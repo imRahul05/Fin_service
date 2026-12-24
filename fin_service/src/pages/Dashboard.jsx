@@ -9,15 +9,14 @@ import { computeFinancialDataHash, getAiCacheInfo } from "@/utils/aiCache";
 import { aggregateFinancials } from "@/utils/financialUtils";
 import { calculateFinScore } from "@/utils/finScore.utils";
 import { detectSubscriptions } from "@/utils/subscriptionDetector";
-import { PageHeader } from "@/components/ui/page-header";
+import { AppPage } from "@/components/ui/app-page";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AiPanel } from "@/components/ui/ai-panel";
 import { EmptyState, Skeleton } from "@/components/ui/feedback";
 import PersonaSelector from "@/components/common/PersonaSelector";
 import KeyFigures from "@/components/dashboard/KeyFigures";
-import CashFlowCard from "@/components/dashboard/CashFlowCard";
-import SpendingCard from "@/components/dashboard/SpendingCard";
+import MoneyCard from "@/components/dashboard/MoneyCard";
 import FinScoreCard from "@/components/dashboard/FinScoreCard";
 import NextSteps from "@/components/dashboard/NextSteps";
 import ExportSummaryDialog from "@/components/dashboard/ExportSummaryDialog";
@@ -94,20 +93,61 @@ function useAdvice(finances, userId) {
   };
 }
 
+// Desktop (1280 px and wider, at least 640 px tall): figures strip on top, then
+// three columns that fill the window and scroll inside: money, AI advice, and
+// FinScore with next steps. Phones: one column in the order figures, advice,
+// money, score, next steps (DOM order); 1024 to 1279 px: two columns.
+const GRID =
+  "grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(250px,0.7fr)_minmax(0,1fr)_305px] min-[1400px]:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_330px] fit:xl:min-h-0 fit:xl:flex-1 fit:xl:grid-rows-[minmax(0,1fr)]";
+
+// The advice prompt asks for five "##" sections. Shorter names keep the
+// section pills on one line in a narrow column, and the short insights list
+// joins the summary as a sub-heading so the first section is a full read.
+// Headings the model words differently pass through untouched.
+const HEADINGS = {
+  "financial summary": "## Summary",
+  "key insights": "### Key insights",
+  "action plan": "## Plan",
+};
+const CELL = { advice: "lg:col-start-2 lg:row-span-2 xl:row-span-1", money: "lg:col-start-1 lg:row-start-1", side: "lg:col-start-1 xl:col-start-3 xl:row-start-1" };
+
+const tidyHeadings = (markdown) =>
+  String(markdown || "").replace(/^##\s+(.+?)\s*$/gm, (line, heading) => HEADINGS[heading.replace(/\*\*/g, "").trim().toLowerCase()] || line);
+
+/** "Written at 11:04 am" today, "Written on 22 Dec" before that. */
+function generatedLabel(timestamp) {
+  const d = new Date(timestamp);
+  if (Number.isNaN(d.getTime())) return undefined;
+  return d.toDateString() === new Date().toDateString()
+    ? `Written at ${d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`
+    : `Written on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`;
+}
+
 function OverviewSkeleton() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading your overview">
+    <div className="flex flex-col gap-4 fit:h-full fit:min-h-0" aria-busy="true" aria-label="Loading your overview">
       <div className="space-y-2">
-        <Skeleton className="h-4 w-32" />
         <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-4 w-80" />
       </div>
-      <Skeleton className="h-24 w-full rounded-lg" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-80 rounded-lg" />
-        <Skeleton className="h-80 rounded-lg" />
+      <Skeleton className="h-[98px] w-full shrink-0 rounded-lg" />
+      <div className={GRID}>
+        <Skeleton className={`h-96 rounded-lg fit:xl:h-auto ${CELL.advice}`} />
+        <Skeleton className={`h-80 rounded-lg fit:xl:h-auto ${CELL.money}`} />
+        <Skeleton className={`h-80 rounded-lg fit:xl:h-auto ${CELL.side}`} />
       </div>
     </div>
   );
+}
+
+function statusLine({ isGuestMode, persona, totals }) {
+  if (isGuestMode && persona) {
+    const city = persona.location?.split(",")[0];
+    return `${persona.role}${city ? `, ${city}` : ""}`;
+  }
+  return totals.monthlySavings >= 0
+    ? `You're keeping ${Math.round(totals.savingsRate)}% of your income each month`
+    : "You're spending more than you earn each month";
 }
 
 export default function Dashboard() {
@@ -139,12 +179,20 @@ export default function Dashboard() {
   const fullName = isGuestMode ? activePersona?.name : currentUser?.displayName || currentUser?.email || "";
   const title = name ? `${greeting(now)}, ${name}` : greeting(now);
 
+  const personaPicker = isGuestMode ? (
+    <PersonaSelector
+      className="w-full sm:w-auto"
+      activePersonaId={activePersonaId}
+      onSelectPersona={switchPersona}
+      onReset={resetSandbox}
+    />
+  ) : null;
+
   if (loading) return <OverviewSkeleton />;
 
   if (!model) {
     return (
-      <div className="space-y-6">
-        <PageHeader title={title} eyebrow={monthLabel} />
+      <AppPage title={title} description={monthLabel} actions={personaPicker}>
         <Card>
           <EmptyState
             icon={Wallet}
@@ -157,7 +205,7 @@ export default function Dashboard() {
             }
           />
         </Card>
-      </div>
+      </AppPage>
     );
   }
 
@@ -166,66 +214,60 @@ export default function Dashboard() {
     summaryText({ name: fullName, monthLabel, totals, fin, band, parts, steps, advice: withAdvice ? advice.text : "" });
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={monthLabel}
-        title={title}
-        description={
-          totals.monthlySavings >= 0
-            ? `You're keeping ${Math.round(totals.savingsRate)}% of your income each month. Here's where things stand.`
-            : "You're spending more than you earn each month. Here's where things stand."
-        }
-        actions={
-          <>
-            <Button asChild variant="secondary">
-              <Link to="/finance-input">
-                <PencilLine aria-hidden="true" />
-                Update numbers
-              </Link>
-            </Button>
-            <Button variant="secondary" onClick={() => setExportOpen(true)}>
-              <FileDown aria-hidden="true" />
-              Export summary
-            </Button>
-          </>
-        }
-      />
-
-      {isGuestMode && <PersonaSelector activePersonaId={activePersonaId} onSelectPersona={switchPersona} onReset={resetSandbox} />}
-
+    <AppPage
+      title={title}
+      description={`${monthLabel} · ${statusLine({ isGuestMode, persona: activePersona, totals })}`}
+      actions={
+        <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
+          {personaPicker}
+          <Button asChild variant="secondary">
+            <Link to="/finance-input">
+              <PencilLine aria-hidden="true" />
+              Update numbers
+            </Link>
+          </Button>
+          <Button variant="secondary" onClick={() => setExportOpen(true)}>
+            <FileDown aria-hidden="true" />
+            Export
+          </Button>
+        </div>
+      }
+    >
       <KeyFigures totals={totals} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CashFlowCard totals={totals} />
-        <SpendingCard finances={finances} total={totals.totalExpenses} />
-      </div>
-
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-4 xl:order-2">
-          <FinScoreCard score={fin.totalScore} band={band} parts={parts} />
-          <NextSteps steps={steps} />
-        </div>
+      <div className={GRID}>
         <AiPanel
-          className="xl:order-1"
+          fill
+          sectioned
+          className={`@container ${CELL.advice}`}
           title="Advice for you"
-          meta={advice.cacheInfo?.cached ? `Generated ${advice.cacheInfo.formattedTime}` : advice.loading ? "Writing your advice" : undefined}
+          meta={advice.loading ? "Writing your advice" : advice.cacheInfo?.cached ? generatedLabel(advice.cacheInfo.timestamp) : undefined}
           loading={advice.loading}
           error={advice.error}
           onRefresh={advice.regenerate}
-          content={advice.text}
+          content={tidyHeadings(advice.text)}
           empty={<p className="text-[13px] text-ink-3">No advice yet. Select Regenerate to ask for some.</p>}
+          footer="Written by AI from your numbers. Check big decisions with a qualified adviser."
           actions={
             <Button
               variant="ghost"
               size="sm"
               onClick={() => openCopilot("Based on my overview, what should I do first?")}
               aria-label="Ask a follow-up question"
+              title="Ask a follow-up question"
             >
               <MessageCircleQuestion aria-hidden="true" />
-              <span className="hidden sm:inline">Ask a follow-up</span>
+              <span className="hidden @[28rem]:inline">Ask a follow-up</span>
             </Button>
           }
         />
+
+        <MoneyCard className={`min-h-80 fit:xl:min-h-0 ${CELL.money}`} totals={totals} finances={finances} />
+
+        <div className={`flex flex-col gap-4 fit:xl:min-h-0 ${CELL.side}`}>
+          <FinScoreCard score={fin.totalScore} band={band} parts={parts} />
+          <NextSteps steps={steps} className="fit:xl:flex-1" />
+        </div>
       </div>
 
       <ExportSummaryDialog
@@ -235,6 +277,6 @@ export default function Dashboard() {
         hasAdvice={Boolean(advice.text)}
         fileName={`finsage-summary-${now.toISOString().slice(0, 7)}.txt`}
       />
-    </div>
+    </AppPage>
   );
 }

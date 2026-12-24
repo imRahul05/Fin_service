@@ -24,8 +24,8 @@ function savingsNote(rate, income) {
 }
 
 /**
- * Live totals for the form, from aggregateFinancials. On desktop it is a sticky
- * side rail with the save button; on phones it sits above the form.
+ * Live totals for the form, from aggregateFinancials. On desktop it is a side
+ * rail whose save button always stays in view; on phones a strip sits above the form.
  */
 export default function FinancialSummary({ totals, dirty, saving, onSave, onDiscard, className }) {
   const {
@@ -43,8 +43,8 @@ export default function FinancialSummary({ totals, dirty, saving, onSave, onDisc
   const tone = totalIncome <= 0 ? "ink" : rate < 0 ? "neg" : rate < 20 ? "warn" : "pos";
 
   return (
-    <Card className={className} aria-label="Summary">
-      <CardBody className="space-y-4">
+    <Card fill className={className} aria-label="Summary">
+      <CardBody scroll className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <Stat
             label="Monthly savings"
@@ -77,7 +77,7 @@ export default function FinancialSummary({ totals, dirty, saving, onSave, onDisc
         </dl>
       </CardBody>
       {onSave && (
-        <CardFooter className="flex-col items-stretch gap-1 py-4">
+        <CardFooter className="shrink-0 flex-col items-stretch gap-1 py-4">
           <Button variant="primary" onClick={onSave} loading={saving} disabled={!dirty}>
             {saving ? "Saving" : "Save changes"}
           </Button>

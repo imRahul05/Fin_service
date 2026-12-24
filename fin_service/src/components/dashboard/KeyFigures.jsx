@@ -6,8 +6,8 @@ import { formatCompactINR, formatCurrency } from "@/utils/financialUtils";
 // Hairlines between cells: 2 x 2 on phones and tablets, one row on desktop.
 const CELL_BORDERS = ["", "border-l", "border-t lg:border-t-0 lg:border-l", "border-t border-l lg:border-t-0"];
 
-/** The four headline numbers in one card, split by hairlines. */
-export default function KeyFigures({ totals }) {
+/** The four headline numbers as one slim strip, split by hairlines. */
+export default function KeyFigures({ totals, className }) {
   const { totalIncome, totalExpenses, monthlySavings, savingsRate, netWorth, totalInvestments, totalLoans } = totals;
   const spendShare = totalIncome > 0 ? Math.round((totalExpenses / totalIncome) * 100) : 0;
   const items = [
@@ -28,11 +28,11 @@ export default function KeyFigures({ totals }) {
     },
   ];
   return (
-    <Card className="grid grid-cols-2 lg:grid-cols-4">
+    <Card aria-label="Key figures" className={cn("grid shrink-0 grid-cols-2 lg:grid-cols-4", className)}>
       {items.map(({ label, hint, ...rest }, i) => (
-        <Stat key={label} label={label} {...rest} className={cn("border-line px-4 py-4 sm:px-5", CELL_BORDERS[i])}>
+        <Stat key={label} label={label} {...rest} className={cn("border-line px-4 py-3 sm:px-5", CELL_BORDERS[i])}>
           {/* Hint as a child so it wraps instead of truncating on phones. */}
-          <p className="mt-1 text-xs leading-4 text-ink-3">{hint}</p>
+          <p className="mt-0.5 text-xs leading-4 text-ink-3">{hint}</p>
         </Stat>
       ))}
     </Card>

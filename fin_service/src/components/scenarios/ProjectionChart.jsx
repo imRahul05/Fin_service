@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Line } from "react-chartjs-2";
 import { cartesianOptions, chartColors } from "@/lib/charts";
 import { useThemeVersion } from "@/hooks/useThemeVersion";
+import { cn } from "@/lib/utils";
 
 function withQuietXAxis(options) {
   const x = options.scales.x;
@@ -11,8 +12,9 @@ function withQuietXAxis(options) {
 /**
  * Line chart for a projection. Series roles: "main" (the option being tried,
  * accent), "base" (today's path, grey) and "target" (a dashed reference line).
+ * By default it is a fixed height on phones and fills its flex parent on desktop.
  */
-export default function ProjectionChart({ chart, height = "h-72" }) {
+export default function ProjectionChart({ chart, className = "h-64 fit:h-auto fit:min-h-40 fit:flex-1" }) {
   const theme = useThemeVersion();
 
   const { data, options } = useMemo(() => {
@@ -42,8 +44,10 @@ export default function ProjectionChart({ chart, height = "h-72" }) {
   }, [chart, theme]);
 
   return (
-    <div className={height} role="img" aria-label={`${chart.label}: ${chart.series.map((s) => s.label).join(" and ")}`}>
-      <Line key={theme} data={data} options={options} />
+    <div className={cn("relative", className)} role="img" aria-label={`${chart.label}: ${chart.series.map((s) => s.label).join(" and ")}`}>
+      <div className="absolute inset-0">
+        <Line key={theme} data={data} options={options} />
+      </div>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router";
 import { ScanLine } from "lucide-react";
 import { useFinances } from "@/hooks/useFinances";
 import { aggregateFinancials, formatCurrency } from "@/utils/financialUtils";
-import { PageHeader } from "@/components/ui/page-header";
+import { AppPage } from "@/components/ui/app-page";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/feedback";
@@ -23,12 +23,13 @@ function sumSection(values) {
 
 function LoadingState() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading your finances">
+    <div className="flex flex-col gap-4 fit:h-full" aria-busy="true" aria-label="Loading your finances">
       <div className="space-y-2">
         <Skeleton className="h-7 w-48" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <Skeleton className="h-10 w-full max-w-lg" />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6 fit:min-h-0 fit:flex-1">
         <Card className="space-y-5 p-5">
           <Skeleton className="h-5 w-40" />
           <div className="grid gap-5 sm:grid-cols-2">
@@ -129,32 +130,35 @@ export default function FinanceInput() {
   if (loading) return <LoadingState />;
 
   return (
-    <div className={dirty ? "space-y-6 pb-16 lg:pb-0" : "space-y-6"}>
-      <PageHeader
+    <Tabs value={activeTab} onValueChange={(tab) => updateParams({ tab })} className="fit:h-full">
+      <AppPage
         title="Your finances"
         description="Monthly income and costs, plus what you own and owe. Your overview and insights use these numbers."
+        className={dirty ? "pb-16 lg:pb-0" : undefined}
         actions={
           <Button variant="secondary" onClick={() => updateParams({ scan: "1" })}>
             <ScanLine aria-hidden="true" />
             Scan receipt
           </Button>
         }
-      />
-
-      <SummaryStrip totals={totals} className="lg:hidden" />
-
-      <Tabs value={activeTab} onValueChange={(tab) => updateParams({ tab })}>
-        <TabsList aria-label="Sections" className="mb-5 justify-between gap-2 sm:justify-start sm:gap-6">
-          {SECTIONS.map((s) => (
-            <TabsTrigger key={s.id} value={s.id}>
-              {s.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <form onSubmit={handleSave} noValidate className="min-w-0">
+        toolbar={
+          <>
+            <SummaryStrip totals={totals} className="lg:hidden" />
+            <TabsList aria-label="Sections" className="justify-between gap-2 sm:justify-start sm:gap-6">
+              {SECTIONS.map((s) => (
+                <TabsTrigger key={s.id} value={s.id}>
+                  {s.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </>
+        }
+      >
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6 fit:min-h-0 fit:flex-1 fit:grid-rows-[minmax(0,1fr)]">
+          {/* On desktop the section card scrolls inside; its title, subtotal and back / next stay in view. */}
+          <form onSubmit={handleSave} noValidate className="flex min-w-0 flex-col fit:min-h-0">
             {SECTIONS.map((section, i) => (
-              <TabsContent key={section.id} value={section.id}>
+              <TabsContent key={section.id} value={section.id} className="flex flex-col fit:min-h-0">
                 <SectionCard
                   section={section}
                   values={values[section.key]}
@@ -176,10 +180,10 @@ export default function FinanceInput() {
             saving={saving}
             onSave={handleSave}
             onDiscard={() => setDraft(null)}
-            className="hidden lg:sticky lg:top-24 lg:block"
+            className="hidden lg:sticky lg:top-24 lg:flex lg:self-start fit:max-h-full"
           />
         </div>
-      </Tabs>
+      </AppPage>
 
       {dirty && (
         <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-surface px-4 py-2.5 shadow-lg md:bottom-0 md:left-60 lg:hidden">
@@ -196,6 +200,6 @@ export default function FinanceInput() {
       )}
 
       <ReceiptScannerModal isOpen={scannerOpen} onClose={() => updateParams({ scan: null })} onAddTransaction={handleReceipt} />
-    </div>
+    </Tabs>
   );
 }

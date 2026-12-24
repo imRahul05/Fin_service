@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 import ThemeToggle from "./ThemeToggle";
 
 const LINKS = [
-  { label: "Features", to: { pathname: "/", hash: "#features" } },
-  { label: "How AI helps", to: { pathname: "/", hash: "#ai" } },
+  { label: "Features", to: { pathname: "/", hash: "#track" } },
+  { label: "How AI helps", to: { pathname: "/", hash: "#ask" } },
   { label: "Privacy", to: { pathname: "/", hash: "#privacy" } },
+  { label: "Questions", to: { pathname: "/", hash: "#faq" } },
   { label: "Contact", to: "/contact" },
 ];
 
@@ -32,19 +33,19 @@ export default function Navbar() {
   const primary = actions[actions.length - 1];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-canvas">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 sm:px-8">
+    <header className="sticky top-0 z-40 h-16 border-b border-line bg-canvas">
+      <div className="mx-auto flex h-full max-w-6xl items-center gap-6 px-5 sm:px-8">
         <Logo />
 
-        <nav aria-label="Main" className="hidden flex-1 items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden flex-1 items-center gap-1 lg:flex">
           {LINKS.map((link) => (
             <SiteLink key={link.label} link={link} className="rounded-md px-3 py-2 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink" />
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5 md:ml-0">
+        <div className="ml-auto flex items-center gap-1.5 lg:ml-0">
           <ThemeToggle className="size-9" />
-          <div className="hidden items-center gap-1.5 md:flex">
+          <div className="hidden items-center gap-1.5 lg:flex">
             {actions.map((a) => (
               <Button key={a.label} asChild variant={a.variant}>
                 <Link to={a.to}>{a.label}</Link>
@@ -52,14 +53,14 @@ export default function Navbar() {
             ))}
           </div>
           {!open && (
-            <Button asChild variant="primary" size="sm" className="h-9 md:hidden">
+            <Button asChild variant="primary" size="sm" className="h-9 lg:hidden">
               <Link to={primary.to}>{primary.label}</Link>
             </Button>
           )}
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden"
+            className="lg:hidden"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-controls="site-menu"
@@ -71,7 +72,7 @@ export default function Navbar() {
       </div>
 
       {open && (
-        <div id="site-menu" className="border-t border-line bg-canvas px-5 pb-5 pt-2 shadow-sm md:hidden">
+        <div id="site-menu" className="absolute inset-x-0 top-full border-b border-line bg-canvas px-5 pb-5 pt-2 shadow-md lg:hidden">
           <nav aria-label="Main" className="flex flex-col">
             {LINKS.map((link) => (
               <SiteLink

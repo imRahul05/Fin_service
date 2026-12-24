@@ -40,7 +40,7 @@ const positiveEntries = (obj) =>
 
 /**
  * Spending by category, fixed and variable merged, largest first. The tail
- * beyond `limit` is folded into one "Everything else" row.
+ * beyond `limit` is folded into one "Other (n)" row whose `names` lists what it holds.
  */
 export function spendingBreakdown(finances, total, limit = 5) {
   const map = new Map();
@@ -53,9 +53,16 @@ export function spendingBreakdown(finances, total, limit = 5) {
   let rows = all;
   if (all.length > limit + 1) {
     const rest = all.slice(limit);
-    rows = [...all.slice(0, limit), [`Everything else (${rest.length})`, rest.reduce((s, [, v]) => s + v, 0), true]];
+    const names = rest.map(([label]) => label).join(", ");
+    rows = [...all.slice(0, limit), [`Other (${rest.length})`, rest.reduce((s, [, v]) => s + v, 0), true, names]];
   }
-  return rows.map(([label, amount, rest = label === "Other"]) => ({ label, amount, rest, pct: total > 0 ? (amount / total) * 100 : 0 }));
+  return rows.map(([label, amount, rest = label === "Other", names = label]) => ({
+    label,
+    amount,
+    rest,
+    names,
+    pct: total > 0 ? (amount / total) * 100 : 0,
+  }));
 }
 
 /** Plain band for a 0-1000 score (the stored tier names are marketing words). */
