@@ -1,19 +1,28 @@
-import { NavLink, useNavigate } from "react-router";
+import { useState } from "react";
+import { NavLink } from "react-router";
 import { LogOut, UserPlus } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { APP_NAV } from "./nav";
 import ThemeToggle from "../common/ThemeToggle";
+import { useToast } from "@/components/ui/toast";
 
 export default function AppSidebar() {
   const { currentUser, isGuestMode, logout } = useAuth();
-  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [loggingOut, setLoggingOut] = useState(false);
   const name = currentUser?.displayName || currentUser?.email?.split("@")[0] || "Guest";
 
   const handleLogout = async () => {
-    await logout().catch(() => {});
-    navigate("/login");
+    setLoggingOut(true);
+    try {
+      await logout();
+      window.location.assign("/login");
+    } catch (error) {
+      toast({ title: "Couldn't sign you out", description: error.message || "Please try again.", tone: "error" });
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -65,6 +74,7 @@ export default function AppSidebar() {
           <ThemeToggle className="text-nav-ink-2 hover:bg-nav-2 hover:text-nav-ink" />
           <button
             onClick={handleLogout}
+            disabled={loggingOut}
             className="rounded-md p-2 text-nav-ink-2 hover:bg-nav-2 hover:text-nav-ink"
             aria-label={isGuestMode ? "Leave guest mode" : "Sign out"}
             title={isGuestMode ? "Leave guest mode" : "Sign out"}

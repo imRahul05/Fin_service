@@ -1,24 +1,24 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/feedback";
 import AuthLayout, { AuthLink } from "@/components/auth/AuthLayout";
+import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
 import PasswordInput from "@/components/auth/PasswordInput";
 import { authErrorMessage } from "@/components/auth/authErrors";
 
 const MIN_PASSWORD = 8;
 
 export default function Register() {
-  const { signup, updateUserProfile } = useAuth();
-  const navigate = useNavigate();
+  const { signup, loginWithGoogle } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -30,17 +30,22 @@ export default function Register() {
     setPasswordError("");
     setLoading(true);
     try {
-      await signup(email.trim(), password);
-      const displayName = name.trim();
-      if (displayName) {
-        // The context's helper reads the user from state, which hasn't caught
-        // up with the new account yet, so set the name on the new user directly.
-        await updateUserProfile(displayName);
-      }
-      navigate("/dashboard", { replace: true });
+      await signup(email.trim(), password, name.trim());
+      window.location.assign("/dashboard");
     } catch (err) {
       setError(authErrorMessage(err, "Couldn't create your account. Please try again."));
       setLoading(false);
+    }
+  }
+
+  async function handleGoogle() {
+    setError("");
+    setGoogleLoading(true);
+    try {
+      await loginWithGoogle(`${window.location.origin}/dashboard`);
+    } catch (err) {
+      setError(authErrorMessage(err, "Couldn't create your account with Google. Please try again."));
+      setGoogleLoading(false);
     }
   }
 
@@ -100,6 +105,13 @@ export default function Register() {
           Tried FinSage as a guest? The figures you entered move into your new account.
         </p>
       </form>
+
+      <div className="my-6 flex items-center gap-3 text-xs text-ink-3" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" />
+        or
+        <span className="h-px flex-1 bg-line" />
+      </div>
+      <GoogleAuthButton onClick={handleGoogle} loading={googleLoading} disabled={loading} />
     </AuthLayout>
   );
 }

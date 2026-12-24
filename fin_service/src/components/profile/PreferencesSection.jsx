@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { db } from "@/firebase/config";
+import { apiRequest } from "@/config/api.config";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
@@ -28,7 +27,7 @@ const DEFAULTS = {
 
 const pick = (value, options, fallback) => (options.some((o) => o.value === value) ? value : fallback);
 
-/** Only the fields the Firestore rules accept, with safe values. */
+/** Keep only the preference fields the app supports, with safe values. */
 function clean(data = {}) {
   const fp = data.financialPreferences || {};
   const target = Math.round(Number(fp.savingsTarget));
@@ -48,7 +47,7 @@ const withTimeout = (promise) =>
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Investing preferences and email updates, stored in userPreferences/{uid}. Signed-in accounts only. */
+/** Investing preferences and email updates, stored in Neon for signed-in accounts. */
 export function PreferencesSection({ uid }) {
   const { toast } = useToast();
   const [saved, setSaved] = useState(null);
@@ -58,10 +57,10 @@ export function PreferencesSection({ uid }) {
 
   useEffect(() => {
     let live = true;
-    withTimeout(getDoc(doc(db, "userPreferences", uid)))
-      .then((snap) => {
+    withTimeout(apiRequest("/api/v1/preferences"))
+      .then((response) => {
         if (!live) return;
-        const prefs = clean(snap.exists() ? snap.data() : {});
+        const prefs = clean(response.preferences || {});
         setSaved(prefs);
         setForm(prefs);
         setStatus("ready");
@@ -85,14 +84,21 @@ export function PreferencesSection({ uid }) {
     const next = clean(form);
     setSaving(true);
     try {
-      // A full write (not a merge) so older documents lose fields the rules no longer allow.
-      await setDoc(doc(db, "userPreferences", uid), { ...next, lastUpdated: serverTimestamp() });
-      setSaved(next);
-      setForm(next);
+      const response = await apiRequest("/api/v1/preferences", {
+        method: "PUT",
+        body: { preferences: next },
+      });
+      const savedPreferences = clean(response.preferences);
+      setSaved(savedPreferences);
+      setForm(savedPreferences);
       setStatus("ready");
       toast({ title: "Preferences saved", tone: "success" });
-    } catch {
-      toast({ title: "Couldn't save your preferences", description: "Check your connection and try again.", tone: "error" });
+    } catch (error) {
+      toast({
+        title: "Couldn't save your preferences",
+        description: error.message || "Check your connection and try again.",
+        tone: "error",
+      });
     } finally {
       setSaving(false);
     }

@@ -1,14 +1,8 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signInAnonymously,
-  signOut,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  updateProfile,
-} from "firebase/auth";
-import { auth } from "../firebase/config";
+import { createContext, useContext, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/feedback";
+import Loading from "@/components/common/Loading";
+import { getAuthClient } from "@/config/neonAuth";
 
 const GUEST_FLAG_KEY = "finsage_is_guest_mode";
 const GUEST_MOCK_USER = {
@@ -20,95 +14,124 @@ const GUEST_MOCK_USER = {
 
 const AuthContext = createContext(null);
 
-/**
- * Accounts use Firebase email sign-in. Guests keep their data in this browser
- * (see useFinances) and get an anonymous Firebase session so the AI endpoint
- * can verify and rate-limit them like everyone else.
- */
-export function AuthProvider({ children }) {
-  const [firebaseUser, setFirebaseUser] = useState(null);
+function unwrapAuthResult(result) {
+  if (result?.error) throw result.error;
+  return result?.data;
+}
+
+function AuthConfigurationError() {
+  return (
+    <main className="grid min-h-dvh place-items-center bg-canvas p-6 text-ink">
+      <div className="w-full max-w-md space-y-3">
+        <h1 className="text-lg font-semibold">Neon Auth isn't configured</h1>
+        <Notice tone="error">Set VITE_NEON_AUTH_URL for this deployment, then rebuild the app.</Notice>
+      </div>
+    </main>
+  );
+}
+
+function AuthSessionProvider({ children }) {
+  const authClient = getAuthClient();
+  const { data: session, isPending, error, refetch } = authClient.useSession();
   const [isGuest, setIsGuest] = useState(() => localStorage.getItem(GUEST_FLAG_KEY) === "true");
-  const [loading, setLoading] = useState(true);
 
   const clearGuest = () => {
     setIsGuest(false);
     localStorage.removeItem(GUEST_FLAG_KEY);
   };
 
-  function signup(email, password) {
+  async function signup(email, password, name) {
     clearGuest();
-    return createUserWithEmailAndPassword(auth, email, password);
+    return unwrapAuthResult(await authClient.signUp.email({ email, password, name }));
   }
 
-  function login(email, password) {
+  async function login(email, password) {
     clearGuest();
-    return signInWithEmailAndPassword(auth, email, password);
+    return unwrapAuthResult(await authClient.signIn.email({ email, password }));
+  }
+
+  async function loginWithGoogle(callbackURL) {
+    clearGuest();
+    return unwrapAuthResult(
+      await authClient.signIn.social({
+        provider: "google",
+        callbackURL,
+      }),
+    );
   }
 
   async function enterGuestMode() {
+    if (session?.user) unwrapAuthResult(await authClient.signOut());
     setIsGuest(true);
     localStorage.setItem(GUEST_FLAG_KEY, "true");
-    if (!auth.currentUser) {
-      try {
-        await signInAnonymously(auth);
-      } catch (error) {
-        // Guest mode still works for local data; AI features will ask the
-        // user to sign in. Enable Anonymous sign-in in Firebase to fix this.
-        console.warn("Anonymous sign-in is unavailable:", error?.code || error);
-      }
-    }
   }
 
   async function logout() {
     clearGuest();
-    if (auth.currentUser) await signOut(auth);
+    if (session?.user) unwrapAuthResult(await authClient.signOut());
   }
 
-  function resetPassword(email) {
-    return sendPasswordResetEmail(auth, email);
+  async function requestPasswordReset(email) {
+    return unwrapAuthResult(
+      await authClient.requestPasswordReset({
+        email,
+        redirectTo: `${window.location.origin}/reset-password`,
+      }),
+    );
   }
 
-  function updateUserProfile(displayName, photoURL) {
-    // Read auth.currentUser, not state: right after signup() the state has not caught up yet.
-    const user = auth.currentUser;
-    if (!user || user.isAnonymous) return Promise.resolve();
-    return updateProfile(user, { displayName, ...(photoURL !== undefined ? { photoURL } : {}) });
+  async function completePasswordReset(token, newPassword) {
+    return unwrapAuthResult(await authClient.resetPassword({ token, newPassword }));
   }
 
-  useEffect(() => {
-    return onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      if (user && !user.isAnonymous) {
-        setIsGuest(false);
-        localStorage.removeItem(GUEST_FLAG_KEY);
+  async function updateUserProfile(displayName) {
+    return unwrapAuthResult(await authClient.updateUser({ name: displayName }));
+  }
+
+  const account = session?.user
+    ? {
+        uid: session.user.id,
+        email: session.user.email,
+        displayName: session.user.name,
+        photoURL: session.user.image,
+        metadata: { creationTime: session.user.createdAt },
       }
-      setLoading(false);
-    });
-  }, []);
-
-  // A guest who reloads the page gets their anonymous session back.
-  useEffect(() => {
-    if (!loading && isGuest && !firebaseUser) {
-      signInAnonymously(auth).catch(() => {});
-    }
-  }, [loading, isGuest, firebaseUser]);
-
-  const account = firebaseUser && !firebaseUser.isAnonymous ? firebaseUser : null;
-  const guestActive = !account && (isGuest || Boolean(firebaseUser?.isAnonymous));
+    : null;
+  const guestActive = !account && isGuest;
   const currentUser = account || (guestActive ? GUEST_MOCK_USER : null);
-
   const value = {
     currentUser,
     isGuestMode: guestActive,
     signup,
     login,
+    loginWithGoogle,
     logout,
     enterGuestMode,
-    resetPassword,
+    requestPasswordReset,
+    completePasswordReset,
     updateUserProfile,
   };
 
-  return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
+  if (isPending) return <Loading />;
+  if (error) {
+    return (
+      <main className="grid min-h-dvh place-items-center bg-canvas p-6 text-ink">
+        <div className="w-full max-w-md space-y-4">
+          <Notice tone="error">Couldn't restore your sign-in session. Check your connection and try again.</Notice>
+          <Button variant="secondary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </div>
+      </main>
+    );
+  }
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function AuthProvider({ children }) {
+  if (!import.meta.env.VITE_NEON_AUTH_URL) return <AuthConfigurationError />;
+  return <AuthSessionProvider>{children}</AuthSessionProvider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

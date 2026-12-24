@@ -4,7 +4,7 @@ import { z } from "zod";
  * The AI endpoint only runs these named tasks. Prompts, system instructions,
  * the model and the generation settings all live here, on the server, so a
  * caller can send their own data but cannot turn the endpoint into a general
- * Gemini proxy or raise the token budget.
+ * model proxy or raise the token budget.
  */
 
 const FORMAT_RULES = `
@@ -190,7 +190,6 @@ ${FORMAT_RULES}`,
     cost: 3,
     maxOutputTokens: 512,
     temperature: 0.1,
-    responseMimeType: "application/json",
     input: z.object({
       image: z.object({
         mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]),

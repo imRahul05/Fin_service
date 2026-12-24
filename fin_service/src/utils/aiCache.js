@@ -2,7 +2,7 @@
  * AI Analysis Cache Utility
  * 
  * Provides deterministic hashing and multi-tier caching (localStorage + Memory fallback)
- * for AI-generated financial insights, preventing redundant calls to the Gemini API.
+ * for AI-generated financial insights, preventing redundant requests.
  */
 
 // In-memory fallback in case localStorage is unavailable or disabled
