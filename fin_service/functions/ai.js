@@ -30,6 +30,8 @@ export async function generateTask(task, definition, input, env = process.env) {
     maxOutputTokens: definition.maxOutputTokens,
     temperature: definition.temperature,
     abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    // Nemotron reasons by default, which triples latency and uses up maxOutputTokens.
+    providerOptions: { nvidiaNim: { chat_template_kwargs: { enable_thinking: false } } },
   };
 
   if (task === "receipt") {
