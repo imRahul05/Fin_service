@@ -1,8 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
   "functions": {
     "api/ai/generate.js": {
-      "maxDuration": 60
+      "maxDuration": 180
     }
   },
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }],
