@@ -200,13 +200,13 @@ export default function Dashboard() {
         <SpendingCard finances={finances} total={totals.totalExpenses} />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-4 lg:order-2">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-4 xl:order-2">
           <FinScoreCard score={fin.totalScore} band={band} parts={parts} />
           <NextSteps steps={steps} />
         </div>
         <AiPanel
-          className="lg:order-1"
+          className="xl:order-1"
           title="Advice for you"
           meta={advice.cacheInfo?.cached ? `Generated ${advice.cacheInfo.formattedTime}` : advice.loading ? "Writing your advice" : undefined}
           loading={advice.loading}
