@@ -6,6 +6,9 @@
   "engines": {
     "node": "24.x"
   },
+  "overrides": {
+    "uuid": "^11.1.1"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -28,7 +31,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "firebase": "^13.5.1",
-    "firebase-admin": "^14.7.0",
+    "firebase-admin": "^13.10.0",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-chartjs-2": "^6.0.2",
