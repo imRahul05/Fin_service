@@ -3,7 +3,7 @@ import { generateText } from "ai";
 import { HttpError } from "./app.js";
 
 const NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-const REQUEST_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 120_000;
 
 export function isAiConfigured(env = process.env) {
   return Boolean(env.NVIDIA_API_KEY && env.NVIDIA_MODEL_ID);
