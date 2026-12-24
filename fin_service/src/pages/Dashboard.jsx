@@ -54,6 +54,7 @@ function useAdvice(finances, userId) {
   // matches the current key (or while regenerating) the panel shows loading.
   const [result, setResult] = useState({ key: "", text: "", error: "", cacheInfo: null });
   const [refreshing, setRefreshing] = useState(false);
+  const [partial, setPartial] = useState({ key: "", text: "" });
   const latest = useRef("");
 
   const fetchAdvice = useCallback(
@@ -62,12 +63,16 @@ function useAdvice(finances, userId) {
       const hash = computeFinancialDataHash(input);
       latest.current = `${key}:${Date.now()}`;
       const ticket = latest.current;
-      getFinancialAdvice(input, { userId, forceRefresh })
+      const onText = (text) => {
+        if (ticket === latest.current) setPartial({ key, text });
+      };
+      getFinancialAdvice(input, { userId, forceRefresh, onText })
         .then((text) => ({ text: text || "", error: "", cacheInfo: getAiCacheInfo(userId, "personal_advice", hash) }))
         .catch((error) => ({ text: "", error: error?.message || "The AI service is unavailable right now.", cacheInfo: null }))
         .then((next) => {
           if (ticket !== latest.current) return; // a newer request (another profile, a regenerate) won
           setResult({ key, ...next });
+          setPartial({ key: "", text: "" });
           setRefreshing(false);
         });
     },
@@ -86,6 +91,7 @@ function useAdvice(finances, userId) {
   const current = result.key === key;
   return {
     text: current ? result.text : "",
+    partial: partial.key === key ? partial.text : "",
     error: current ? result.error : "",
     cacheInfo: current ? result.cacheInfo : null,
     loading: Boolean(input) && (!current || refreshing),
@@ -246,6 +252,7 @@ export default function Dashboard() {
           error={advice.error}
           onRefresh={advice.regenerate}
           content={tidyHeadings(advice.text)}
+          partial={tidyHeadings(advice.partial)}
           empty={<p className="text-[13px] text-ink-3">No advice yet. Select Regenerate to ask for some.</p>}
           footer="Written by AI from your numbers. Check big decisions with a qualified adviser."
           actions={

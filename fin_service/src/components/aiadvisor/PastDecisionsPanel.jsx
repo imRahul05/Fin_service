@@ -86,7 +86,7 @@ export default function PastDecisionsPanel({ userId }) {
   const analyse = (forceRefresh = false) => {
     if (!valid.length) return;
     run({
-      request: () => getBackwardAnalysis(valid, { userId, forceRefresh }),
+      request: (onText) => getBackwardAnalysis(valid, { userId, forceRefresh, onText }),
       hash: computeBackwardHash(valid),
       userId,
     });
@@ -137,6 +137,7 @@ export default function PastDecisionsPanel({ userId }) {
         loading={result.loading}
         error={result.error}
         content={result.text}
+        partial={result.partial}
         onRefresh={result.text ? () => analyse(true) : undefined}
         onRetry={() => analyse(true)}
         empty={

@@ -45,6 +45,17 @@ function SectionedMarkdown({ content }) {
   const [withPills, setWithPills] = useState(false);
   const scrollRef = useRef(null);
   const sectionRefs = useRef([]);
+  const shown = useRef(content);
+
+  // A different answer starts at the top; one still being written keeps the
+  // reader's place. The last line is left out because it may be half-written.
+  useLayoutEffect(() => {
+    const settled = shown.current.slice(0, shown.current.lastIndexOf("\n") + 1);
+    shown.current = content;
+    if (content.startsWith(settled)) return;
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    setActive(0);
+  }, [content]);
 
   const measure = useCallback(() => {
     if (sections.length < 2) return setWithPills(false);
@@ -138,6 +149,7 @@ function SectionedMarkdown({ content }) {
  *
  * Props: title, meta (e.g. "Updated 2 min ago"), loading, error (string),
  * onRefresh, onRetry, content (Markdown string) or children, actions, footer.
+ * `partial` is the answer so far, shown while loading.
  * `sectioned` adds pill tabs that jump between "## " sections when the whole
  * answer does not fit, and
  * `fill` makes the panel fill its grid cell and scroll inside on desktop.
@@ -150,6 +162,7 @@ export function AiPanel({
   onRefresh,
   onRetry,
   content,
+  partial,
   actions,
   footer,
   empty,
@@ -159,6 +172,7 @@ export function AiPanel({
   bodyClassName,
   children,
 }) {
+  const answer = loading ? partial : error ? "" : content;
   return (
     <section
       className={cn(
@@ -191,11 +205,17 @@ export function AiPanel({
           "px-5 py-4",
           fill && "flex flex-col fit:min-h-0 fit:flex-1",
           fill && !sectioned && "fit:overflow-y-auto fit:overscroll-contain",
-          fill && sectioned && !content && "fit:overflow-y-auto",
+          fill && sectioned && !answer && "fit:overflow-y-auto",
           bodyClassName,
         )}
       >
-        {loading ? (
+        {answer ? (
+          sectioned ? (
+            <SectionedMarkdown content={answer} />
+          ) : (
+            <Markdown>{answer}</Markdown>
+          )
+        ) : loading ? (
           <SkeletonText lines={5} />
         ) : error ? (
           <Notice
@@ -211,12 +231,6 @@ export function AiPanel({
           >
             {error}
           </Notice>
-        ) : content ? (
-          sectioned ? (
-            <SectionedMarkdown key={content} content={content} />
-          ) : (
-            <Markdown>{content}</Markdown>
-          )
         ) : children ? (
           children
         ) : (

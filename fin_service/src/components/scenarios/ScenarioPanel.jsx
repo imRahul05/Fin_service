@@ -95,6 +95,7 @@ export default function ScenarioPanel({ scenario, finances, values, defaults, on
       loading={ai.loading}
       error={ai.error}
       content={ai.content}
+      partial={ai.partial}
       actions={placement === "inline" && <ViewSwitch value={view} onChange={setView} mainLabel="Projection" />}
       onRefresh={ai.content ? () => ai.generate(true) : undefined}
       onRetry={() => ai.generate(Boolean(ai.content))}

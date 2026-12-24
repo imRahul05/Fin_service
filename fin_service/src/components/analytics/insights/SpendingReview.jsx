@@ -25,6 +25,7 @@ export default function SpendingReview({ transactions = [], className }) {
       loading={ai.loading}
       error={ai.error}
       content={ai.content}
+      partial={ai.partial}
       onRefresh={ai.content ? () => ai.generate(true) : undefined}
       onRetry={() => ai.generate(Boolean(ai.content))}
       empty={

@@ -72,6 +72,7 @@ export default function AICopilotDrawer() {
         className="px-5 py-5"
         messages={chat.messages}
         pending={chat.pending}
+        partial={chat.partial}
         onRetry={chat.retry}
         empty={
           <div className="space-y-5 pt-2">

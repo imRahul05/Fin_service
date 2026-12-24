@@ -30,14 +30,15 @@ export function toProfile(finances = {}) {
 /**
  * Shared cached runner. Results are cached in the browser per user and per
  * input hash, so repeat views do not spend quota. Failures throw
- * AiRequestError with a message that is safe to show.
+ * AiRequestError with a message that is safe to show. `onText` receives the
+ * answer so far while it is being written.
  */
-async function cached({ userId = "guest", forceRefresh = false, category, hash, task, input }) {
+async function cached({ userId = "guest", forceRefresh = false, onText, category, hash, task, input }) {
   if (!forceRefresh) {
     const hit = getAiCache(userId, category, hash);
     if (hit) return hit;
   }
-  const { text } = await runAiTask(task, input);
+  const { text } = await runAiTask(task, input, { onText });
   if (text) {
     setAiCache(userId, category, hash, text, { category, generatedAt: new Date().toISOString() });
   }
@@ -120,7 +121,7 @@ export async function parseReceiptOrUpiImage(base64Data, mimeType = "image/jpeg"
 }
 
 /** Explains an old versus new regime comparison computed in the browser. */
-export async function getTaxOptimizationAdvice(_financialData, taxComparison) {
+export async function getTaxOptimizationAdvice(_financialData, taxComparison, { onText } = {}) {
   const { text } = await runAiTask("tax", {
     grossIncome: taxComparison.grossIncome,
     recommendedRegime: String(taxComparison.recommendedRegime || "Either"),
@@ -134,6 +135,6 @@ export async function getTaxOptimizationAdvice(_financialData, taxComparison) {
       standardDeduction: taxComparison.newRegime.standardDeduction,
       totalTax: taxComparison.newRegime.totalTax,
     },
-  });
+  }, { onText });
   return text || "";
 }
