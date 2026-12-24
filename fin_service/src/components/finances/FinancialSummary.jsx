@@ -1,56 +1,116 @@
-import { formatCurrency } from '../../utils/financialUtils';
+import { Card, CardBody, CardFooter } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Meter } from "@/components/ui/feedback";
+import { Stat } from "@/components/ui/stat";
+import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/utils/financialUtils";
 
-const FinancialSummary = ({ 
-  totalIncome, 
-  totalExpenses, 
-  totalFixedExpenses, 
-  totalVariableExpenses, 
-  monthlySavings, 
-  monthlyTax, 
-  afterTaxSavings, 
-  savingsRate, 
-  afterTaxSavingsRate 
-}) => {
+function Row({ label, value, tone, strong }) {
   return (
-    <div className="bg-card border border-border/80 shadow-card rounded-3xl mb-8 overflow-hidden transition-colors">
-      <div className="px-6 py-5 bg-muted/20 border-b border-border">
-        <h3 className="text-base font-bold text-foreground">
-          Monthly Financial Summary
-        </h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Real-time aggregation based on your financial inputs
-        </p>
-      </div>
-      <div className="p-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-muted/30 rounded-2xl p-4 border border-border/60">
-            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Total Income</p>
-            <p className="text-xl font-black text-foreground mt-1">{formatCurrency(totalIncome)}</p>
-            <p className="text-2xs text-muted-foreground mt-1">Est. tax: {formatCurrency(monthlyTax)}</p>
-          </div>
-          <div className="bg-muted/30 rounded-2xl p-4 border border-border/60">
-            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Total Expenses</p>
-            <p className="text-xl font-black text-foreground mt-1">{formatCurrency(totalExpenses)}</p>
-            <p className="text-2xs text-muted-foreground mt-1">Fixed: {formatCurrency(totalFixedExpenses)}, Var: {formatCurrency(totalVariableExpenses)}</p>
-          </div>
-          <div className="bg-muted/30 rounded-2xl p-4 border border-border/60">
-            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">Monthly Savings</p>
-            <p className="text-xl font-black text-foreground mt-1">
-              {formatCurrency(monthlySavings)}
-            </p>
-            <p className="text-2xs text-muted-foreground mt-1">Savings Rate: {savingsRate.toFixed(1)}%</p>
-          </div>
-          <div className="bg-muted/30 rounded-2xl p-4 border border-border/60">
-            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">After-Tax Savings</p>
-            <p className="text-xl font-black text-foreground mt-1">
-              {formatCurrency(afterTaxSavings)}
-            </p>
-            <p className="text-2xs text-muted-foreground mt-1">After-Tax Rate: {afterTaxSavingsRate.toFixed(1)}%</p>
-          </div>
-        </div>
-      </div>
+    <div className="flex items-baseline justify-between gap-3 py-1.5 text-[13px]">
+      <dt className={strong ? "font-medium text-ink" : "text-ink-3"}>{label}</dt>
+      <dd className={cn("font-medium tabular-nums", tone || "text-ink", strong && "font-semibold")}>{value}</dd>
     </div>
   );
-};
+}
 
-export default FinancialSummary;
+function savingsNote(rate, income) {
+  if (income <= 0) return "Add your income to see your savings rate.";
+  if (rate < 0) return "You are spending more than you earn.";
+  if (rate < 10) return "Under 10% of income. Aim for at least 20%.";
+  if (rate < 20) return "A fair start. 20% or more is a healthy target.";
+  return "A healthy savings rate.";
+}
+
+/**
+ * Live totals for the form, from aggregateFinancials. On desktop it is a sticky
+ * side rail with the save button; on phones it sits above the form.
+ */
+export default function FinancialSummary({ totals, dirty, saving, onSave, onDiscard, className }) {
+  const {
+    totalIncome,
+    totalFixedExpenses,
+    totalVariableExpenses,
+    totalExpenses,
+    monthlySavings,
+    savingsRate,
+    totalInvestments,
+    totalLoans,
+    netWorth,
+  } = totals;
+  const rate = Math.round(savingsRate);
+  const tone = totalIncome <= 0 ? "ink" : rate < 0 ? "neg" : rate < 20 ? "warn" : "pos";
+
+  return (
+    <Card className={className} aria-label="Summary">
+      <CardBody className="space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <Stat
+            label="Monthly savings"
+            value={<span className={monthlySavings < 0 ? "text-neg" : undefined}>{formatCurrency(monthlySavings)}</span>}
+            hint={totalIncome > 0 ? `${rate}% of income` : undefined}
+          />
+          {dirty ? (
+            <Badge tone="warn" dot>
+              Unsaved
+            </Badge>
+          ) : (
+            <Badge tone="neutral">Saved</Badge>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <Meter value={Math.max(0, rate)} tone={tone} label="Savings rate" />
+          <p className="text-xs text-ink-3">{savingsNote(rate, totalIncome)}</p>
+        </div>
+
+        <dl className="border-t border-line pt-2">
+          <Row label="Income" value={formatCurrency(totalIncome)} tone="text-pos" />
+          <Row label="Fixed costs" value={formatCurrency(totalFixedExpenses)} />
+          <Row label="Spending" value={formatCurrency(totalVariableExpenses)} />
+          <Row label="Total going out" value={formatCurrency(totalExpenses)} strong />
+        </dl>
+        <dl className="border-t border-line pt-2">
+          <Row label="Investments" value={formatCurrency(totalInvestments)} />
+          <Row label="Loans owed" value={formatCurrency(totalLoans)} />
+          <Row label="Net worth" value={formatCurrency(netWorth)} tone={netWorth < 0 ? "text-neg" : undefined} strong />
+        </dl>
+      </CardBody>
+      {onSave && (
+        <CardFooter className="flex-col items-stretch gap-1 py-4">
+          <Button variant="primary" onClick={onSave} loading={saving} disabled={!dirty}>
+            {saving ? "Saving" : "Save changes"}
+          </Button>
+          {dirty && !saving && (
+            <Button variant="ghost" size="sm" onClick={onDiscard}>
+              Discard changes
+            </Button>
+          )}
+        </CardFooter>
+      )}
+    </Card>
+  );
+}
+
+/** Four key figures in a small card, for phones. */
+export function SummaryStrip({ totals, className }) {
+  const { totalIncome, totalExpenses, monthlySavings, savingsRate } = totals;
+  const items = [
+    { label: "Income", value: formatCurrency(totalIncome) },
+    { label: "Going out", value: formatCurrency(totalExpenses) },
+    { label: "Savings", value: formatCurrency(monthlySavings), neg: monthlySavings < 0 },
+    { label: "Savings rate", value: totalIncome > 0 ? `${Math.round(savingsRate)}%` : "–", neg: savingsRate < 0 },
+  ];
+  return (
+    <Card className={className} aria-label="Summary">
+      <dl className="grid grid-cols-2 divide-line [&>div:nth-child(odd)]:border-r [&>div:nth-child(-n+2)]:border-b [&>div]:border-line">
+        {items.map((item) => (
+          <div key={item.label} className="px-4 py-3">
+            <dt className="text-xs text-ink-3">{item.label}</dt>
+            <dd className={cn("mt-0.5 text-[15px] font-semibold tabular-nums", item.neg ? "text-neg" : "text-ink")}>{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}

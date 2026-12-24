@@ -1,16 +1,8 @@
 {
-    "files": [],
-    "references": [
-      {
-        "path": "./jsconfig.app.json"
-      },
-     
-    ],
-    "compilerOptions": {
-      "baseUrl": ".",
-      "paths": {
-        "@/*": ["./src/*"]
-      }
-    }
-  }
-  
+  "compilerOptions": {
+    "baseUrl": ".",
+    "jsx": "react-jsx",
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "api", "tests"]
+}

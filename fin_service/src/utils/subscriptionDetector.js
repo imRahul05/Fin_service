@@ -37,6 +37,9 @@ export function detectSubscriptions(transactions = [], fixedExpenses = {}) {
     if (tx.type !== "expense" && tx.type !== "fixed") return;
 
     const textToMatch = `${tx.title || ""} ${tx.merchant || ""} ${tx.category || ""}`;
+    // Loan instalments are not subscriptions, even when the item is from a subscription brand.
+    if (/\b(emi|loan|instal?lment)\b/i.test(textToMatch)) return;
+    const period = /\b(annual|yearly|per year|12 months)\b/i.test(textToMatch) ? "annual" : null;
     
     for (const pattern of SUBSCRIPTION_PATTERNS) {
       if (pattern.match.test(textToMatch)) {
@@ -47,7 +50,7 @@ export function detectSubscriptions(transactions = [], fixedExpenses = {}) {
             name: pattern.name,
             category: pattern.category,
             amount: Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 0,
-            period: pattern.defaultPeriod,
+            period: period || pattern.defaultPeriod,
             lastBilled: tx.date || "Recent",
             paymentMode: tx.paymentMode || "Auto Mandate",
           });

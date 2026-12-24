@@ -11,7 +11,7 @@ export function calculateNewRegimeTax(grossIncome) {
   const standardDeduction = TAX_CONSTANTS.NEW_REGIME.standardDeduction;
   const taxableIncome = Math.max(0, validIncome - standardDeduction);
 
-  // Section 87A rebate if taxable income <= 7 Lakhs
+  // Section 87A rebate: no tax when taxable income is within the rebate limit
   if (taxableIncome <= TAX_CONSTANTS.NEW_REGIME.rebateLimit) {
     return {
       grossIncome: validIncome,
@@ -45,12 +45,16 @@ export function calculateNewRegimeTax(grossIncome) {
     }
   }
 
+  // Marginal relief: just above the rebate limit, tax cannot exceed the income above it.
+  const overLimit = taxableIncome - TAX_CONSTANTS.NEW_REGIME.rebateLimit;
+  if (baseTax > overLimit) baseTax = overLimit;
+
   const cess = baseTax * TAX_CONSTANTS.HEALTH_AND_EDUCATION_CESS;
   const totalTax = Math.round(baseTax + cess);
-  const effectiveRate = grossIncome > 0 ? Number(((totalTax / grossIncome) * 100).toFixed(2)) : 0;
+  const effectiveRate = validIncome > 0 ? Number(((totalTax / validIncome) * 100).toFixed(2)) : 0;
 
   return {
-    grossIncome,
+    grossIncome: validIncome,
     standardDeduction,
     taxableIncome: Math.round(taxableIncome),
     baseTax: Math.round(baseTax),

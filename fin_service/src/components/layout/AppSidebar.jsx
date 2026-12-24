@@ -1,182 +1,78 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { NavLink, useNavigate } from "react-router";
+import { LogOut, UserPlus } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { Logo } from "@/components/brand/Logo";
+import { cn } from "@/lib/utils";
+import { APP_NAV } from "./nav";
 import ThemeToggle from "../common/ThemeToggle";
-import {
-  LayoutDashboard,
-  BarChart3,
-  GitFork,
-  Wallet,
-  Sparkles,
-  User,
-  LogOut,
-  ChevronRight,
-  ShieldCheck,
-  X
-} from "lucide-react";
 
-const NAV_ITEMS = [
-  { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
-  { name: "Analytics", path: "/analytics", icon: BarChart3 },
-  { name: "Scenarios", path: "/scenarios", icon: GitFork },
-  { name: "Finances", path: "/finance-input", icon: Wallet },
-  { name: "AI Advisor", path: "/advisor", icon: Sparkles },
-  { name: "Profile", path: "/profile", icon: User },
-];
-
-export default function AppSidebar({ mobileOpen = false, onCloseMobile }) {
-  const location = useLocation();
-  const navigate = useNavigate();
+export default function AppSidebar() {
   const { currentUser, isGuestMode, logout } = useAuth();
+  const navigate = useNavigate();
+  const name = currentUser?.displayName || currentUser?.email?.split("@")[0] || "Guest";
 
   const handleLogout = async () => {
-    try {
-      await logout();
-      navigate("/login");
-    } catch (err) {
-      console.error("Logout failed:", err);
-    }
+    await logout().catch(() => {});
+    navigate("/login");
   };
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full justify-between p-4 sm:p-5">
-      {/* Top Brand & Links */}
-      <div className="space-y-6">
-        {/* Brand Header */}
-        <div className="flex items-center justify-between px-2">
-          <Link to="/" className="flex items-center gap-2.5 group">
-            <span className="flex h-8 w-8 items-center justify-center rounded-2xl bg-foreground text-background font-black text-sm shadow-2xs group-hover:scale-105 transition-transform">
-              F
-            </span>
-            <div className="flex flex-col">
-              <span className="font-bold text-sm tracking-tight text-foreground flex items-center gap-1">
-                FinSage AI
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
-                </span>
-              </span>
-              <span className="text-[10px] text-muted-foreground font-medium">Strategic Ledger</span>
-            </div>
-          </Link>
-
-          {/* Close button for mobile drawer */}
-          {onCloseMobile && (
-            <button
-              onClick={onCloseMobile}
-              className="md:hidden p-1.5 rounded-full hover:bg-muted text-muted-foreground"
-              aria-label="Close menu"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-
-        {/* Navigation Items */}
-        <nav className="space-y-1 pt-2">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = location.pathname === item.path;
-
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={onCloseMobile}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all group ${
-                  isActive
-                    ? "bg-foreground text-background shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Icon
-                    className={`w-4 h-4 transition-transform group-hover:scale-110 ${
-                      isActive ? "text-background" : "text-muted-foreground group-hover:text-foreground"
-                    }`}
-                  />
-                  <span>{item.name}</span>
-                </div>
-                {isActive && <ChevronRight className="w-3.5 h-3.5 opacity-60" />}
-              </Link>
-            );
-          })}
-        </nav>
+  return (
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-nav text-nav-ink md:flex" aria-label="Main">
+      <div className="flex h-16 items-center px-5">
+        <Logo to="/dashboard" inverse />
       </div>
 
-      {/* Bottom Profile & Actions */}
-      <div className="space-y-3 pt-4 border-t border-border/60">
+      <nav className="flex-1 space-y-0.5 px-3 pt-2">
+        {APP_NAV.map(({ name: label, path, icon: Icon }) => (
+          <NavLink
+            key={path}
+            to={path}
+            className={({ isActive }) =>
+              cn(
+                "flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors",
+                isActive ? "bg-nav-2 font-medium text-nav-ink" : "text-nav-ink-2 hover:bg-nav-2/60 hover:text-nav-ink",
+              )
+            }
+          >
+            <Icon className="size-4" aria-hidden="true" />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="space-y-3 p-3">
         {isGuestMode && (
-          <div className="px-3 py-2.5 rounded-2xl bg-muted/60 border border-border/80 text-2xs space-y-1.5">
-            <div className="flex items-center gap-1.5 font-semibold text-foreground">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Sandbox Guest Mode</span>
-            </div>
-            <p className="text-muted-foreground text-[10px] leading-relaxed">
-              Data is saved in local storage. Claim your account to sync across devices.
-            </p>
-            <Link
+          <div className="rounded-lg bg-nav-2 p-3.5">
+            <p className="text-[13px] font-medium text-nav-ink">You're exploring as a guest</p>
+            <p className="mt-1 text-xs leading-5 text-nav-ink-2">Your numbers stay in this browser. Create an account to keep them.</p>
+            <NavLink
               to="/register"
-              onClick={onCloseMobile}
-              className="inline-block font-semibold text-foreground underline underline-offset-2"
+              className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-md bg-nav-ink px-3 text-[13px] font-medium text-nav hover:opacity-90"
             >
-              Claim account →
-            </Link>
+              <UserPlus className="size-3.5" aria-hidden="true" />
+              Create account
+            </NavLink>
           </div>
         )}
-
-        {/* User Card */}
-        <div className="flex items-center justify-between p-2 rounded-2xl bg-card border border-border/80 shadow-2xs">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center font-bold text-xs text-foreground border border-border/80 shrink-0">
-              {currentUser?.email ? currentUser.email.charAt(0).toUpperCase() : "U"}
-            </div>
-            <div className="truncate">
-              <p className="text-xs font-semibold text-foreground truncate">
-                {currentUser?.displayName || currentUser?.email?.split("@")[0] || "Explorer"}
-              </p>
-              <p className="text-[10px] text-muted-foreground truncate">
-                {currentUser?.email || "guest@finsage.ai"}
-              </p>
-            </div>
+        <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-nav-2 text-xs font-semibold uppercase text-nav-ink">
+            {name.slice(0, 1)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium text-nav-ink">{name}</p>
+            <p className="truncate text-xs text-nav-ink-2">{isGuestMode ? "Guest session" : currentUser?.email}</p>
           </div>
-
+          <ThemeToggle className="text-nav-ink-2 hover:bg-nav-2 hover:text-nav-ink" />
           <button
             onClick={handleLogout}
-            title="Sign out"
-            className="p-1.5 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition cursor-pointer"
+            className="rounded-md p-2 text-nav-ink-2 hover:bg-nav-2 hover:text-nav-ink"
+            aria-label={isGuestMode ? "Leave guest mode" : "Sign out"}
+            title={isGuestMode ? "Leave guest mode" : "Sign out"}
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="size-4" />
           </button>
         </div>
-
-        {/* Theme toggle bar */}
-        <div className="flex items-center justify-between px-2 pt-1">
-          <span className="text-2xs text-muted-foreground font-medium">Appearance</span>
-          <ThemeToggle />
-        </div>
       </div>
-    </div>
-  );
-
-  return (
-    <>
-      {/* Desktop Persistent Left Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 bg-card/90 dark:bg-card/90 backdrop-blur-xl border-r border-border/80 sticky top-0 h-screen z-30 shrink-0 transition-colors">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile Slide-over Overlay Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-background/80 backdrop-blur-xs transition-opacity"
-            onClick={onCloseMobile}
-          />
-          <div className="relative w-72 max-w-full bg-card shadow-2xl h-full flex flex-col z-50 border-r border-border">
-            {sidebarContent}
-          </div>
-        </div>
-      )}
-    </>
+    </aside>
   );
 }

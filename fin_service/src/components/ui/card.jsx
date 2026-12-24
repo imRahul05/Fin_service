@@ -1,50 +1,50 @@
-import * as React from "react"
+import { cn } from "@/lib/utils";
 
-import { cn } from "@/lib/utils"
+export function Card({ className, as: Comp = "section", ...props }) {
+  return <Comp className={cn("rounded-lg border border-line bg-surface shadow-xs", className)} {...props} />;
+}
 
-const Card = React.forwardRef(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("rounded-3xl border border-border/70 bg-card text-card-foreground shadow-card hover:shadow-card-hover transition-all duration-200", className)}
-    {...props} />
-))
-Card.displayName = "Card"
+/** Title row: title and optional description on the left, actions on the right. */
+export function CardHeader({ title, description, action, icon: Icon, className, children }) {
+  return (
+    <div className={cn("flex items-start justify-between gap-4 px-5 pt-5", className)}>
+      <div className="flex min-w-0 items-start gap-3">
+        {Icon && (
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-2 text-ink-2">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
+        )}
+        <div className="min-w-0">
+          {title && <h2 className="text-[15px] font-semibold leading-6 tracking-[-0.005em] text-ink">{title}</h2>}
+          {description && <p className="mt-0.5 text-[13px] leading-5 text-ink-3">{description}</p>}
+          {children}
+        </div>
+      </div>
+      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+    </div>
+  );
+}
 
-const CardHeader = React.forwardRef(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex flex-col space-y-1.5 p-6", className)}
-    {...props} />
-))
-CardHeader.displayName = "CardHeader"
+export function CardBody({ className, ...props }) {
+  return <div className={cn("p-5", className)} {...props} />;
+}
 
-const CardTitle = React.forwardRef(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("font-semibold leading-none tracking-tight", className)}
-    {...props} />
-))
-CardTitle.displayName = "CardTitle"
+export function CardFooter({ className, ...props }) {
+  return (
+    <div
+      className={cn("flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-ink-3", className)}
+      {...props}
+    />
+  );
+}
 
-const CardDescription = React.forwardRef(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
-    {...props} />
-))
-CardDescription.displayName = "CardDescription"
+// Older call sites used these names.
+export const CardTitle = ({ className, ...props }) => (
+  <h2 className={cn("text-[15px] font-semibold text-ink", className)} {...props} />
+);
+export const CardDescription = ({ className, ...props }) => (
+  <p className={cn("text-[13px] text-ink-3", className)} {...props} />
+);
+export const CardContent = CardBody;
 
-const CardContent = React.forwardRef(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-6 pt-0", className)} {...props} />
-))
-CardContent.displayName = "CardContent"
-
-const CardFooter = React.forwardRef(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex items-center p-6 pt-0", className)}
-    {...props} />
-))
-CardFooter.displayName = "CardFooter"
-
-export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent }
+export default Card;
