@@ -55,7 +55,7 @@ export default function SpendingPanel({ transactions, userId }) {
 
   const analyse = (forceRefresh = false) =>
     run({
-      request: () => analyzeSpendingBehavior(list, { userId, timeRange: range, forceRefresh }),
+      request: (onText) => analyzeSpendingBehavior(list, { userId, timeRange: range, forceRefresh, onText }),
       hash,
       userId,
     });
@@ -146,6 +146,7 @@ export default function SpendingPanel({ transactions, userId }) {
         loading={result.loading}
         error={result.error}
         content={result.text}
+        partial={result.partial}
         onRefresh={result.text ? () => analyse(true) : undefined}
         onRetry={() => analyse(true)}
         empty={

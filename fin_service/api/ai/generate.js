@@ -1,4 +1,4 @@
-import { generateTask, isAiConfigured } from "../../functions/ai.js";
+import { generateTask, isAiConfigured, streamTask as streamAiTask } from "../../functions/ai.js";
 import { HttpError } from "../../functions/app.js";
 import { parseReceiptOutput, parseTaskRequest } from "../../functions/tasks.js";
 
@@ -60,7 +60,59 @@ async function responseJson(response) {
   }
 }
 
-export function createAiHandler({ env = process.env, fetchImpl = fetch, runTask = generateTask } = {}) {
+const STREAM_TYPE = "application/x-ndjson";
+
+function aiUnavailable(task, error) {
+  if (error instanceof HttpError) return error;
+  console.error("NVIDIA generation failed", { task, message: error?.message });
+  return new HttpError(502, "ai_unavailable", "The AI service couldn't complete that request. Try again shortly.");
+}
+
+/**
+ * Streams an answer as one JSON event per line: `text` pieces, then `done` or
+ * `error`. Headers wait for the first real text, so a failure before that is
+ * still a normal HTTP error.
+ */
+async function sendStream(res, task, startStream, headers) {
+  const client = new AbortController();
+  res.on("close", () => client.abort());
+  const send = (event) => res.write(`${JSON.stringify(event)}\n`);
+  let started = false;
+  let waiting = "";
+  try {
+    for await (const text of startStream(client.signal)) {
+      if (started) {
+        send({ type: "text", text });
+        continue;
+      }
+      waiting += text;
+      if (!waiting.trim()) continue;
+      started = true;
+      res.statusCode = 200;
+      res.setHeader("Content-Type", `${STREAM_TYPE}; charset=utf-8`);
+      res.setHeader("Cache-Control", "no-store, no-transform");
+      for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+      send({ type: "text", text: waiting });
+    }
+  } catch (error) {
+    if (client.signal.aborted) return;
+    const failure = aiUnavailable(task, error);
+    if (!started) throw failure;
+    send({ type: "error", error: failure.message, code: failure.code });
+    res.end();
+    return;
+  }
+  if (!started) throw new HttpError(502, "ai_unavailable", "The AI service returned an empty response. Try again.");
+  send({ type: "done" });
+  res.end();
+}
+
+export function createAiHandler({
+  env = process.env,
+  fetchImpl = fetch,
+  runTask = generateTask,
+  streamTask = streamAiTask,
+} = {}) {
   return async function handleAiRequest(req, res) {
     let taskName;
     try {
@@ -111,16 +163,20 @@ export function createAiHandler({ env = process.env, fetchImpl = fetch, runTask 
         throw new HttpError(502, "quota_service_invalid_response", "The quota service returned an invalid response.");
       }
 
+      const quotaHeaders = { "X-AI-Quota-Remaining": String(quota.remaining) };
+      if (parsed.name !== "receipt" && (req.headers.accept || "").includes(STREAM_TYPE)) {
+        const startStream = (signal) => streamTask(parsed.name, parsed.def, parsed.input, env, signal);
+        await sendStream(res, taskName, startStream, quotaHeaders);
+        return;
+      }
+
       let output;
       try {
         output = await runTask(parsed.name, parsed.def, parsed.input, env);
       } catch (error) {
-        if (error instanceof HttpError) throw error;
-        console.error("NVIDIA generation failed", { task: taskName, message: error?.message });
-        throw new HttpError(502, "ai_unavailable", "The AI service couldn't complete that request. Try again shortly.");
+        throw aiUnavailable(taskName, error);
       }
 
-      const quotaHeaders = { "X-AI-Quota-Remaining": String(quota.remaining) };
       if (parsed.name === "receipt") {
         const receipt = parseReceiptOutput(output);
         if (!receipt) {

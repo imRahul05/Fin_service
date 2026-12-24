@@ -1,12 +1,7 @@
+import { ApiRequestError } from "./apiError";
 import { getAuthClient } from "./neonAuth";
 
-export class ApiRequestError extends Error {
-  constructor(message, { status = 0, code = "unknown" } = {}) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
+export { ApiRequestError };
 
 const FRIENDLY = {
   auth_required: "Sign in to use this feature.",

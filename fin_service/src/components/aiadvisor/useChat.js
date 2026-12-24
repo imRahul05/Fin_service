@@ -5,12 +5,13 @@ export const MAX_QUESTION_LENGTH = 2000;
 
 /**
  * A short conversation with the advisor: the turns so far, whether an answer
- * is on its way, and send / retry / clear. Answers that arrive after the chat
+ * is on its way, the `partial` answer being written, and send / retry / clear. Answers that arrive after the chat
  * was cleared are dropped.
  */
 export function useChat({ finances, userId }) {
   const [messages, setMessages] = useState([]);
   const [pending, setPending] = useState(false);
+  const [partial, setPartial] = useState("");
   const seq = useRef(0);
   const session = useRef(0);
 
@@ -21,7 +22,12 @@ export function useChat({ finances, userId }) {
       const id = seq.current;
       setPending(true);
       try {
-        const answer = await askFinancialQuestion(question, finances || {}, { userId });
+        const answer = await askFinancialQuestion(question, finances || {}, {
+          userId,
+          onText: (text) => {
+            if (mine === session.current) setPartial(text);
+          },
+        });
         if (mine !== session.current) return;
         setMessages((list) => [
           ...list,
@@ -34,7 +40,10 @@ export function useChat({ finances, userId }) {
           { id: `e${id}`, role: "error", question, text: error?.message || "Something went wrong. Please try again." },
         ]);
       } finally {
-        if (mine === session.current) setPending(false);
+        if (mine === session.current) {
+          setPending(false);
+          setPartial("");
+        }
       }
     },
     [finances, userId],
@@ -61,7 +70,8 @@ export function useChat({ finances, userId }) {
     session.current += 1;
     setMessages([]);
     setPending(false);
+    setPartial("");
   };
 
-  return { messages, pending, send, retry, clear };
+  return { messages, pending, partial, send, retry, clear };
 }

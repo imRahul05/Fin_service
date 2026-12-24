@@ -13,11 +13,12 @@ export function useAiUserId() {
  * A cached answer for the current inputs (`hash`) shows straight away without
  * a request; an answer written for earlier inputs stays visible, marked stale.
  *
- * `run({ userId, forceRefresh })` must return the Markdown text (AIService functions do).
+ * `run({ userId, forceRefresh, onText })` must return the Markdown text and may call
+ * `onText` with the text so far (AIService functions do both).
  */
 export function useAiResult({ category, hash, run }) {
   const userId = useAiUserId();
-  const [state, setState] = useState({ content: "", hash: null, loading: false, error: "", errorHash: null });
+  const [state, setState] = useState({ content: "", partial: "", partialHash: null, hash: null, loading: false, error: "", errorHash: null });
 
   // Re-read the cache when the inputs change or after a new answer arrives.
   const cached = useMemo(
@@ -32,12 +33,16 @@ export function useAiResult({ category, hash, run }) {
 
   const generate = useCallback(
     async (forceRefresh = false) => {
-      setState((s) => ({ ...s, loading: true, error: "" }));
+      setState((s) => ({ ...s, partial: "", partialHash: hash, loading: true, error: "" }));
       try {
-        const text = await run({ userId, forceRefresh });
-        setState({ content: text, hash, loading: false, error: "", errorHash: null });
+        const text = await run({
+          userId,
+          forceRefresh,
+          onText: (partial) => setState((s) => ({ ...s, partial })),
+        });
+        setState({ content: text, partial: "", partialHash: null, hash, loading: false, error: "", errorHash: null });
       } catch (error) {
-        setState((s) => ({ ...s, loading: false, errorHash: hash, error: error?.message || "The AI service is not available right now." }));
+        setState((s) => ({ ...s, partial: "", partialHash: null, loading: false, errorHash: hash, error: error?.message || "The AI service is not available right now." }));
       }
     },
     [run, userId, hash],
@@ -50,5 +55,8 @@ export function useAiResult({ category, hash, run }) {
     // An error belongs to the inputs it was raised for; editing the inputs clears it.
   const error = state.errorHash === hash ? state.error : "";
 
-  return { content, stale, meta, loading: state.loading, error, generate };
+  // Text still being written for earlier inputs stays hidden.
+  const partial = state.partialHash === hash ? state.partial : "";
+
+  return { content, partial, stale, meta, loading: state.loading, error, generate };
 }

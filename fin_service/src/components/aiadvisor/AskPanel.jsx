@@ -43,6 +43,7 @@ export default function AskPanel({ finances, userId }) {
           className={column}
           messages={chat.messages}
           pending={chat.pending}
+          partial={chat.partial}
           onRetry={chat.retry}
           empty={
             <div className="flex flex-col items-center py-8 text-center fit:py-14">

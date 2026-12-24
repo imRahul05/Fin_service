@@ -29,7 +29,7 @@ export default function PlanPanel({ finances, userId }) {
   const fetchAdvice = useCallback(
     (forceRefresh) =>
       run({
-        request: () => getFinancialAdvice(input, { userId, forceRefresh }),
+        request: (onText) => getFinancialAdvice(input, { userId, forceRefresh, onText }),
         hash: computeFinancialDataHash(input),
         userId,
       }),
@@ -84,6 +84,7 @@ export default function PlanPanel({ finances, userId }) {
         loading={result.loading}
         error={result.error}
         content={result.text}
+        partial={result.partial}
         onRefresh={() => fetchAdvice(true)}
         empty={<AnswerEmpty icon={ListChecks} title="Your plan will appear here" />}
       />

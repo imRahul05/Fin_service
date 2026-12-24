@@ -155,7 +155,7 @@ export default function TaxRegimeOptimizer({ finances }) {
   const oldBetter = comparison.diff < 0;
 
   const hash = useMemo(() => JSON.stringify([comparison.grossIncome, deductions]), [comparison.grossIncome, deductions]);
-  const run = useCallback(() => getTaxOptimizationAdvice(finances, comparison), [finances, comparison]);
+  const run = useCallback((options) => getTaxOptimizationAdvice(finances, comparison, options), [finances, comparison]);
   const ai = useAiResult({ category: "tax_advice", hash, run });
 
   const { newRegime, oldRegime } = comparison;
@@ -260,6 +260,7 @@ export default function TaxRegimeOptimizer({ finances }) {
       loading={ai.loading}
       error={ai.error}
       content={ai.content}
+      partial={ai.partial}
       actions={placement === "inline" && <ViewSwitch value={view} onChange={setView} mainLabel="Comparison" />}
       onRefresh={ai.content ? () => ai.generate(true) : undefined}
       onRetry={() => ai.generate(true)}

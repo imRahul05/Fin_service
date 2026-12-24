@@ -71,7 +71,15 @@ export function ChatMessage({ message, onRetry }) {
   );
 }
 
-export function ChatPending() {
+/** The answer on its way: a placeholder, then the text so far. */
+export function ChatPending({ text }) {
+  if (text) {
+    return (
+      <AiRow>
+        <Markdown className="text-sm">{text}</Markdown>
+      </AiRow>
+    );
+  }
   return (
     <AiRow>
       <p className="sr-only" role="status">

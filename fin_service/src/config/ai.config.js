@@ -1,14 +1,14 @@
-import { ApiRequestError } from "./api.config";
+import { AI_STREAM_TYPE, AiRequestError, readAiStream } from "./aiStream";
 import { getAuthClient } from "./neonAuth";
 
-/** Error with a safe message to display for failed AI requests. */
-export class AiRequestError extends ApiRequestError {}
+export { AiRequestError };
 
 /**
  * Runs a named AI task on the authenticated Vercel Function. Prompts, model
- * selection, and generation limits stay on the server.
+ * selection, and generation limits stay on the server. Text answers are
+ * streamed; `onText` receives the text so far.
  */
-export async function runAiTask(task, input) {
+export async function runAiTask(task, input, { onText } = {}) {
   let tokenResult;
   try {
     tokenResult = await getAuthClient().token();
@@ -27,11 +27,16 @@ export async function runAiTask(task, input) {
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
+        Accept: `${AI_STREAM_TYPE}, application/json`,
       },
       body: JSON.stringify({ task, input }),
     });
   } catch {
     throw new AiRequestError("Couldn't reach the server. Check your connection and try again.", { code: "network" });
+  }
+
+  if (response.ok && response.headers.get("Content-Type")?.startsWith(AI_STREAM_TYPE)) {
+    return { text: await readAiStream(response, onText) };
   }
 
   let data;

@@ -120,7 +120,7 @@ export default function WhatIfPanel({ finances, userId }) {
           ? { type: "investment_strategy", params: { ...investment, yearsToSimulate: clampYears(investment.yearsToSimulate) } }
           : { type: "major_purchase", params: { ...purchase, loanTermYears: clampYears(purchase.loanTermYears) } };
     run({
-      request: () => simulateScenario(currentData, scenario, { userId, forceRefresh }),
+      request: (onText) => simulateScenario(currentData, scenario, { userId, forceRefresh, onText }),
       hash: computeScenarioHash(currentData, scenario),
       userId,
     });
@@ -200,6 +200,7 @@ export default function WhatIfPanel({ finances, userId }) {
           loading={result.loading}
           error={result.error}
           content={result.text}
+          partial={result.partial}
           onRefresh={result.text ? () => simulate(true) : undefined}
           onRetry={() => simulate(true)}
           empty={

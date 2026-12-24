@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from "react";
 import { getAiCacheInfo } from "@/utils/aiCache";
 
-const EMPTY = { text: "", loading: false, error: "", generatedAt: null };
+const EMPTY = { text: "", partial: "", loading: false, error: "", generatedAt: null };
 
 /**
- * State for one AI request: the answer, loading, a safe error message and
+ * State for one AI request: the answer, the `partial` answer while it is being
+ * written, loading, a safe error message and
  * when the (cached) answer was written. Late answers from an older request
  * are ignored so switching inputs quickly never shows a stale result.
  */
@@ -16,15 +17,17 @@ export function useAiRequest(category) {
     async ({ request, hash, userId }) => {
       latest.current += 1;
       const id = latest.current;
-      setState((s) => ({ ...s, loading: true, error: "" }));
+      setState((s) => ({ ...s, partial: "", loading: true, error: "" }));
       try {
-        const text = await request();
+        const text = await request((partial) => {
+          if (id === latest.current) setState((s) => ({ ...s, partial }));
+        });
         if (id !== latest.current) return;
         const info = hash ? getAiCacheInfo(userId, category, hash) : { cached: false };
-        setState({ text, loading: false, error: "", generatedAt: info.cached ? info.formattedTime : null });
+        setState({ text, partial: "", loading: false, error: "", generatedAt: info.cached ? info.formattedTime : null });
       } catch (error) {
         if (id !== latest.current) return;
-        setState((s) => ({ ...s, loading: false, error: error?.message || "Something went wrong. Please try again." }));
+        setState((s) => ({ ...s, partial: "", loading: false, error: error?.message || "Something went wrong. Please try again." }));
       }
     },
     [category],
